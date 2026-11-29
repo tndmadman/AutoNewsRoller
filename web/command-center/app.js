@@ -178,6 +178,15 @@ function patchNode(oldNode,newNode){
     return;
   }
   if(oldNode.nodeType!==1)return;
+  // The posting panel owns asynchronous, version-local UI state. The static
+  // dashboard template must not replace its loaded fields during polling.
+  const oldPostingVersion=oldNode.getAttribute("data-social-version");
+  const newPostingVersion=newNode.getAttribute("data-social-version");
+  if(oldPostingVersion!==null||newPostingVersion!==null){
+    if(oldPostingVersion!==null&&oldPostingVersion===newPostingVersion)return;
+    // A remade video must never inherit another version's citations or form state.
+    oldNode.replaceWith(newNode.cloneNode(true));return;
+  }
   const expanded=oldNode.tagName==="DETAILS"&&oldNode.open;
   for(const a of [...oldNode.attributes])if(a.name!=="open"&&!newNode.hasAttribute(a.name))oldNode.removeAttribute(a.name);
   for(const a of [...newNode.attributes])if(a.name!=="open"&&oldNode.getAttribute(a.name)!==a.value)oldNode.setAttribute(a.name,a.value);

@@ -927,3 +927,37 @@ test("safety audit rows never collide with interactive posting ledger rows",asyn
     await expect(page.locator(".videoRow")).toHaveCount(1);
   }finally{await f.stop();}
 });
+
+test("loaded posting metadata and selected format survive polling; new versions reset",async({page})=>{
+  const f=fixture(),url=await f.start();
+  let reads=0;
+  try{
+    await page.route("**/api/social-posting?*",async route=>{
+      reads++;
+      await route.fulfill({json:{citationStatus:"COMPLETE",postingMetadataReady:true,title:"Example | Publisher",compactDescription:"Summary\n\nSources:\nPublisher",fullDescription:"Summary\n\nSources:\nPublisher\nhttps://example.org/news",citationText:"Publisher",citations:[{publisher:"Publisher",articleTitle:"News",url:"https://example.org/news"}],warnings:[],citationFormat:"compact",descriptionLimit:2200}});
+    });
+    await page.goto(url);
+    const panel=page.locator("#videos [data-social-version]").first();
+    await panel.locator("summary").first().click();
+    await expect(panel.locator('[data-social-field="title"]')).toHaveValue("Example | Publisher");
+    await panel.locator("[data-social-format]").selectOption("full");
+    await panel.locator("[data-social-action=title]").focus();
+    const initialReads=reads,before=f.getCount;
+    // Wait for actual dashboard polling; do not rely on interaction protection.
+    await expect.poll(()=>f.getCount,{timeout:15000}).toBeGreaterThan(before+1);
+    await expect(panel.locator("[data-social-format]")).toHaveValue("full");
+    await expect(panel.locator('[data-social-field="description"]')).toHaveValue("Summary\n\nSources:\nPublisher\nhttps://example.org/news");
+    await expect(panel).toHaveJSProperty("open",true);
+    expect(reads).toBe(initialReads);
+    // Same-tag version changes must replace the old metadata subtree.
+    const reset=await page.evaluate(()=>{
+      const root=document.createElement("div");
+      root.innerHTML=socialPostingPanel("old-version");
+      const old=root.firstElementChild;old._posting={title:"old title"};old.open=true;
+      const next=document.createElement("div");next.innerHTML=socialPostingPanel("new-version");
+      patchNode(old,next.firstElementChild);
+      return {version:root.firstElementChild.dataset.socialVersion,loaded:!!root.firstElementChild._posting,open:root.firstElementChild.open};
+    });
+    expect(reset).toEqual({version:"new-version",loaded:false,open:false});
+  }finally{await f.stop()}
+});
