@@ -191,3 +191,14 @@ contentSafetyGpuContextOnnx=
 # Requires dedicated .venv-safety Python 3.12 with NudeNet 3.4.2 + OpenNSFW2 0.19.0.
 # Windows: run setup_content_safety_windows.bat to create and verify it.
 # Explicit contentSafetyPython=PATH_TO_PYTHON_EXE overrides auto-selection.
+
+# Social posting metadata (operator limits, not platform guarantees)
+socialPostMetadataEnabled=true
+socialPostTitleSourceAttribution=true
+socialPostCitationFormat=compact
+socialPostTitleMaxLength=150
+socialPostDescriptionMaxLength=2200
+socialPostMaxHashtags=5
+socialPostHashtagsEnabled=true
+socialPostEngagementQuestionEnabled=false
+socialPostBrandHashtags=

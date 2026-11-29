@@ -243,3 +243,7 @@ The Command Center now supports an independently queued **MAKE MEME / RAGEBAIT**
 powered by local Ollama, Kokoro/Qwen, ComfyUI and FFmpeg, without changing the original
 news and narrative-review pairing. Updated workers must advertise `meme_ragebait_v1`.
 See [meme pipeline architecture, safety and setup](docs/MEME_RAGEBAIT_PIPELINE.md).
+
+## Social posting metadata
+
+Open **SOCIAL POSTING METADATA** on a completed video or archive entry. Copy the attributed title, selected description, full description or source bibliography. Regenerate metadata for that exact archived version without rendering or changing upload status. See [Social posting metadata](docs/SOCIAL_POST_METADATA.md).

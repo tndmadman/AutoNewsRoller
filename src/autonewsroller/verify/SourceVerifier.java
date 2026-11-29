@@ -17,6 +17,7 @@ public final class SourceVerifier {
         for(Article a:c.articles){
             Map<String,Object>m=new LinkedHashMap<>();
             m.put("publisher",a.publisher());
+            m.put("articleId",a.id());m.put("canonicalUrl",a.canonicalUrl());m.put("author",a.author());m.put("publicationDate",a.publicationDate());
             m.put("headline",a.title());
             m.put("url",a.url());
             m.put("publishedAt",a.publishedAt()==null?null:a.publishedAt().toString());

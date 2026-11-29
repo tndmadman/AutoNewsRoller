@@ -79,7 +79,7 @@ public final class NewsPipeline {
                                     cfg.get("userAgent","AutoNewsRoller/0.1")
                             ).fetch(a.url());
                             String body=ArticleParser.extractText(html);
-                            x=new Article(a.id(),a.publisher(),a.title(),a.url(),a.canonicalUrl(),a.publishedAt(),a.discoveredAt(),a.author(),a.category(),a.description(),body,a.language(),a.sourceTrustTier(),a.authoritativePrimary());
+                            x=new Article(a.id(),a.publisher(),a.title(),a.url(),a.canonicalUrl(),a.publishedAt(),a.discoveredAt(),a.author(),a.category(),a.description(),body,a.language(),a.sourceTrustTier(),a.authoritativePrimary(),a.publicationDate());
                         }catch(Exception e){logs.debug("Article extraction failed url="+a.url()+" reason="+e.getMessage());}
                     }
                     allScanned.put(x.id(),x);
@@ -944,6 +944,10 @@ public final class NewsPipeline {
             prov.put("measuredNarrationSeconds",narrationSeconds);
             prov.put("actualFinalVideoSeconds",finalSeconds);}
         if(evidence!=null){prov.put("framingEvidence",evidence.toMap());prov.put("lockedHeadline",script.headline());prov.put("lockedTeaser",PoliticalFramingScriptGenerator.TEASER);}prov.put("storyId",c.id);prov.put("storyFingerprint",c.fingerprint);prov.put("script",script.toMap());prov.put("hook",script.hook());prov.put("openingVisualType",plan.items().isEmpty()?"":plan.items().get(0).type());prov.put("openingSceneWeight",plan.items().isEmpty()?0:plan.items().get(0).duration());prov.put("visualPackage",BroadcastTheme.PACKAGE_ID);prov.put("postLayout","tiktok-footer-220");prov.put("motionPackage","editorial-motion-v5");prov.put("narrationTiming",alignment.toMap());prov.put("visualStoryboard",storyboard.toMap());prov.put("visualQuality",visualQuality);prov.put("thumbnailStrategy","hook-frame-zero");prov.put("generatedTimestamp",Instant.now().toString());prov.put("sources",fp.sources());prov.put("factPackageHash",Hashing.sha256(Json.stringify(fp.toMap())));prov.put("scriptHash",Hashing.sha256(Json.stringify(script.toMap())));prov.put("ttsEngineActuallyUsed",nr.engine());prov.put("voice",nr.voice());prov.put("imageSources",imageSources);prov.put("visualSafetyRoute",evidenceGraphicsOnly?"EVIDENCE_GRAPHICS_NO_SYNTHETIC_EVENT":standardSensitive?"NEUTRAL_EDITORIAL_BACKGROUNDS":"STANDARD");prov.put("comfyCheckpoint",usedCheckpoint);prov.put("comfyImagesGenerated",comfyGenerated);prov.put("comfyRequired",requireComfy);prov.put("videoEncoderRequested",encoder);prov.put("videoEncoderActuallyUsed",rr.encoder());prov.put("ffmpegVersion",renderer.version());prov.put("ffmpegCommand",rr.command());prov.put("ollamaModel",cfg.get("ollamaModel","llama3.1:8b"));prov.put("visualPromptModel",visualPrompts.model());prov.put("visualPromptPlannerEnabled",cfg.getBool("visualPromptEnabled",true));prov.put("visualPromptFallbackCount",visualPrompts.fallbackCount());prov.put("visualPromptRepairCount",visualPrompts.repairAttempts());prov.put("visualPromptRejectedCount",visualPrompts.rejectedCount());prov.put("politicalContext",political.toMap());prov.put("politicalContextRendered",plan.items().stream().anyMatch(x->"POLITICAL_CONTEXT".equalsIgnoreCase(x.type())));prov.put("autoNewsRollerCommit",commitSha());prov.put("contentSafety",safetyManifest);prov.put("contentSafetyScanningEnabled",automaticSafetyScanningEnabled);prov.put("safetyStatus",automaticSafetyScanningEnabled?"APPROVED_FOR_EXPORT":"NOT_SCANNED");prov.put("publicationAllowed",automaticSafetyScanningEnabled);prov.put("imageSafetyScanningEnabled",imageSafetyScanningEnabled);prov.put("aiDisclosure","AI-GENERATED VISUALS / AI NARRATION; ILLUSTRATION - NOT ACTUAL FOOTAGE");prov.put("publicationChecklist",List.of("Enable platform creator-side AIGC setting before posting","Check attributed sources and platform policy"));prov.put("output",finalVideo.toString());Path sidecar=finalVideo.resolveSibling(finalVideo.getFileName()+".json");
+        if(cfg.getBool("socialPostMetadataEnabled",true)){
+            try{prov.put("socialPostMetadata",autonewsroller.posting.SocialPostMetadata.build(prov,cfg));}
+            catch(RuntimeException ex){prov.put("socialPostMetadata",Map.of("schemaVersion",1,"citationStatus","UNAVAILABLE","postingMetadataReady",false,"warnings",List.of("Posting metadata could not be generated")));logs.worker(worker,"Posting metadata unavailable: "+ex.getMessage());}
+        }
         boolean promoted=false;
         try{
             Json.write(sidecar,prov);
@@ -1099,7 +1103,7 @@ public final class NewsPipeline {
                 enriched.add(new Article(
                         a.id(),a.publisher(),a.title(),a.url(),a.canonicalUrl(),
                         a.publishedAt(),a.discoveredAt(),a.author(),a.category(),
-                        a.description(),body,a.language(),a.sourceTrustTier(),a.authoritativePrimary()
+                        a.description(),body,a.language(),a.sourceTrustTier(),a.authoritativePrimary(),a.publicationDate()
                 ));
                 changed=true;
                 logs.debug("Production article enrichment succeeded publisher="+a.publisher()+" bodyChars="+body.length());

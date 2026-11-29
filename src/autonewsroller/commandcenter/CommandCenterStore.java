@@ -1097,6 +1097,36 @@ public final class CommandCenterStore {
                 "path",String.valueOf(v.get("path")),"sidecar",Json.object(sidecar));
     }
 
+    /** Read or explicitly rebuild posting metadata from immutable version-specific evidence only. */
+    public synchronized Map<String,Object> socialPosting(String versionId,boolean regenerate,autonewsroller.config.NewsConfig cfg){
+        Map<String,Object> v=videos.get(versionId);
+        if(v==null)throw new IllegalArgumentException("Unknown video version");
+        Map<String,Object> metadata=v.get("metadata") instanceof Map<?,?>?new LinkedHashMap<>(Json.object(v.get("metadata"))):new LinkedHashMap<>();
+        Map<String,Object> sidecar=metadata.get("sidecar") instanceof Map<?,?>?new LinkedHashMap<>(Json.object(metadata.get("sidecar"))):new LinkedHashMap<>();
+        Object existing=sidecar.get("socialPostMetadata");
+        if(!regenerate&&existing instanceof Map<?,?>)return deepCopyMap(Json.object(existing));
+        Map<String,Object> result=autonewsroller.posting.SocialPostMetadata.build(sidecar,cfg);
+        if(regenerate){
+            sidecar.put("socialPostMetadata",result);metadata.put("sidecar",sidecar);
+            Object previous=v.put("metadata",metadata);
+            try{persistRequired();}catch(RuntimeException e){if(previous==null)v.remove("metadata");else v.put("metadata",previous);throw e;}
+        }
+        return deepCopyMap(result);
+    }
+    /** Explicit maintenance only. GET previews; POST persists missing packages. */
+    public synchronized Map<String,Object> socialPostingBackfill(boolean apply,autonewsroller.config.NewsConfig cfg){
+        int complete=0,incomplete=0,skipped=0;
+        for(var entry:videos.entrySet()){
+            Map<String,Object> v=entry.getValue();
+            Map<String,Object> m=v.get("metadata") instanceof Map<?,?>?Json.object(v.get("metadata")):Map.of();
+            Map<String,Object> s=m.get("sidecar") instanceof Map<?,?>?Json.object(m.get("sidecar")):Map.of();
+            if(s.get("socialPostMetadata") instanceof Map<?,?>){skipped++;continue;}
+            Map<String,Object> result=socialPosting(entry.getKey(),apply,cfg);
+            if("COMPLETE".equals(result.get("citationStatus")))complete++;else incomplete++;
+        }
+        return Map.of("dryRun",!apply,"complete",complete,"incomplete",incomplete,"skipped",skipped);
+    }
+
     public synchronized void videoUploaded(String jobId,Path path,String filename,long bytes){videoUploaded(jobId,path,filename,bytes,"","");}
     public synchronized void videoUploaded(String jobId,Path path,String filename,long bytes,String workerId){videoUploaded(jobId,path,filename,bytes,workerId,"");}
     public synchronized void videoUploaded(String jobId,Path path,String filename,long bytes,String workerId,String claimId){
@@ -1990,7 +2020,7 @@ public final class CommandCenterStore {
                     &&a.canonicalUrl().equals(old.canonicalUrl())){
                 retained.add(new Article(a.id(),a.publisher(),a.title(),a.url(),a.canonicalUrl(),
                         a.publishedAt(),a.discoveredAt(),a.author(),a.category(),a.description(),
-                        old.bodyText(),a.language(),a.sourceTrustTier(),a.authoritativePrimary()));
+                        old.bodyText(),a.language(),a.sourceTrustTier(),a.authoritativePrimary(),a.publicationDate()));
                 changed=true;
             }else retained.add(a);
         }

@@ -622,6 +622,7 @@ function storyCard(s){
     ${liveDetail}
     ${!hasVideo&&s.localDraft&&s.localDraft.productionMode===(s.entryMode||s.productionMode)?'<div class="liveDetail"><strong>NOT SCANNED — DRAFT OUTPUT ONLY</strong><br>Worker: '+esc(s.localDraft.workerId)+'<br>'+esc(s.localDraft.hostPath||s.localDraft.localPath)+'</div>':""}
     ${uploadState}
+    ${hasVideo&&s.currentVideoVersionId?socialPostingPanel(s.currentVideoVersionId):""}
     ${memeCandidate?memePanelHtml(s):""}
     <div class="storyActions">
       ${!memeCandidate&&boardVideoUrl?`<a class="btn ghost" href="${esc(boardVideoUrl)}" target="_blank" rel="noopener noreferrer">${privateReview?"REVIEW MP4":"OPEN MP4"}</a>`:""}
@@ -696,6 +697,64 @@ function renderSafety(){
     return {key:versions,html:'<div class="safetyAuditRow"><div class="videoInfo"><strong>'+esc(v.productionMode||"STANDARD")+' / '+esc(versions)+' / '+esc(status)+'</strong><small>'+esc(v.filename||"")+' // '+esc(coverage)+' // '+esc(models)+'</small><small>'+esc(detail)+'</small></div></div>'};
   }),"No videos with new safety manifests yet.");
 }
+function socialPostingPanel(versionId){
+  return '<details class="socialPosting" data-social-version="'+esc(versionId)+'"><summary>SOCIAL POSTING METADATA</summary><div class="socialPostingBody"><button type="button" class="btn ghost" data-social-action="load">LOAD POST METADATA</button></div></details>';
+}
+function postingPath(panel){return "/api/social-posting?versionId="+encodeURIComponent(panel.dataset.socialVersion)}
+async function loadSocialPosting(panel,regenerate=false){
+  const body=panel.querySelector(".socialPostingBody");
+  try{
+    const m=await api(postingPath(panel),{method:regenerate?"POST":"GET"});
+    const citations=Array.isArray(m.citations)?m.citations:[];
+    const links=citations.map(c=>{
+      let href="";try{const u=new URL(c.url);if(["http:","https:"].includes(u.protocol)&&!u.username&&!u.password)href=u.href}catch{}
+      return '<div>'+esc(c.publisher)+' — '+esc(c.articleTitle)+(href?' <a href="'+esc(href)+'" target="_blank" rel="noopener noreferrer">SOURCE</a>':' (link unavailable)')+'</div>';
+    }).join("");
+    const count=v=>Array.from(String(v||"")).length;
+    body.innerHTML='<div><b>'+esc(m.citationStatus||"UNAVAILABLE")+'</b> // '+citations.length+' SOURCES // '+(m.postingMetadataReady?'METADATA READY (publication approval separate)':'METADATA NOT READY')+'</div>'+
+      '<div class="socialWarnings">'+(m.warnings||[]).map(w=>'<div>'+esc(w)+'</div>').join("")+'</div>'+
+      '<label>Posting title ('+count(m.title)+')<textarea readonly data-social-field="title">'+esc(m.title||"")+'</textarea></label>'+
+      '<button type="button" class="btn ghost" data-social-action="title">COPY TITLE</button>'+
+      '<label>Format <select data-social-format><option value="compact">Compact</option><option value="full">Full links (unrestricted)</option></select></label>'+
+      '<label>Description <span data-social-count></span><textarea readonly rows="8" data-social-field="description"></textarea></label>'+
+      '<button type="button" class="btn ghost" data-social-action="description">COPY DESCRIPTION</button>'+
+      '<button type="button" class="btn ghost" data-social-action="full">COPY FULL DESCRIPTION</button>'+
+      '<label>Sources<textarea readonly rows="4" data-social-field="sources">'+esc(m.citationText||"")+'</textarea></label>'+
+      '<button type="button" class="btn ghost" data-social-action="sources">COPY SOURCES</button>'+
+      '<details><summary>VIEW SOURCES</summary>'+links+'</details>'+
+      '<button type="button" class="btn ghost" data-social-action="regenerate">REGENERATE POST METADATA</button>';
+    panel._posting=m;
+    panel.querySelector("[data-social-format]").value=m.citationFormat==="full"?"full":"compact";
+    updateSocialFormat(panel);
+  }catch(e){body.textContent="Posting metadata unavailable: "+e.message;const b=document.createElement("button");b.type="button";b.className="btn ghost";b.dataset.socialAction="load";b.textContent="RETRY";body.append(b);}
+}
+function updateSocialFormat(panel){
+  const m=panel._posting;if(!m)return;
+  const full=panel.querySelector("[data-social-format]").value==="full";
+  const value=full?m.fullDescription:(m.compactDescription||m.description);
+  panel.querySelector('[data-social-field="description"]').value=value||"";
+  const length=Array.from(value||"").length;
+  panel.querySelector("[data-social-count]").textContent="("+length+" characters"+(length>Number(m.descriptionLimit||Infinity)?" — OVER LIMIT":"")+")";
+}
+async function copySocialText(value){
+  if(!value)throw new Error("No metadata to copy");
+  if(navigator.clipboard?.writeText){try{await navigator.clipboard.writeText(value);return}catch{}}
+  const field=document.createElement("textarea");field.value=value;field.style.position="fixed";field.style.opacity="0";document.body.append(field);
+  try{field.focus();field.select();if(!document.execCommand("copy"))throw new Error("Browser denied clipboard access");}finally{field.remove();}
+}
+document.addEventListener("toggle",e=>{
+  const panel=e.target;if(panel.matches?.("details[data-social-version]")&&panel.open&&!panel._posting&&!panel._loading){
+    panel._loading=true;loadSocialPosting(panel).finally(()=>{panel._loading=false;});
+  }
+},true);
+document.addEventListener("change",e=>{if(e.target.matches("[data-social-format]"))updateSocialFormat(e.target.closest("[data-social-version]"));});
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("[data-social-action]");if(!b)return;
+  const panel=b.closest("[data-social-version]"),action=b.dataset.socialAction;
+  if(action==="load"||action==="regenerate"){b.disabled=true;await loadSocialPosting(panel,action==="regenerate");return;}
+  const value=action==="full"?panel._posting?.fullDescription:panel.querySelector('[data-social-field="'+action+'"]')?.value;
+  try{await copySocialText(value);toast("COPIED");}catch(err){toast("Copy failed: "+err.message,true);}
+});
 function privateReviewUrl(versionId){
   return "/api/review-video?versionId="+encodeURIComponent(versionId)+(token?"&token="+encodeURIComponent(token):"");
 }
@@ -734,7 +793,7 @@ function renderVideos(){
     const remakeButton=v.current
       ?`<button class="btn primary" data-command="${v.productionMode==="FRAMING_EXPOSURE"?"REMAKE_FRAMING_EXPOSURE":v.productionMode==="MEME_RAGEBAIT"?"REMAKE_MEME":"REMAKE"}">${v.productionMode==="FRAMING_EXPOSURE"?"RE-MAKE REVIEW":v.productionMode==="MEME_RAGEBAIT"?"RE-MAKE MEME":"RE-MAKE NEWS"}</button>`
       :"";
-    return {key:String(versionId||storyId+"#v"+(v.version||1)),html:`<div class="videoRow" data-story-id="${esc(storyId)}" data-version-id="${esc(versionId)}"><div class="videoInfo"><strong>${esc(v.productionMode==="FRAMING_EXPOSURE"?"Narrative Review: "+String(v.topic||storyId).replace(/^Narrative Review:\s*/i,""):v.productionMode==="MEME_RAGEBAIT"?"Meme Roast: "+String(v.topic||storyId):v.topic||storyId)} // V${num(v.version)||1}${v.current?" // CURRENT":""} // ${esc(v.productionMode||"STANDARD")}</strong><small>${esc(v.filename||"")} // ${v.completedAt?new Date(v.completedAt).toLocaleString():""}${tech?"<br>"+esc(tech):""}</small>${approved?lifecycle:`${v.uploaded?lifecycle:""}<span class="uploadBadge scrapped">NOT VERIFIED - DO NOT POST</span>`}${v.scrapReason?`<small class="uploadNote">SCRAP: ${esc(v.scrapReason)}</small>`:""}${v.uploadNote?`<small class="uploadNote">${esc(v.uploadNote)}</small>`:""}</div><div class="videoActions">${approved?`<a href="${href}" target="_blank" rel="noopener noreferrer">OPEN MP4</a>`:privateReview?`<a href="${esc(privateReviewUrl(versionId))}" target="_blank" rel="noopener noreferrer">REVIEW MP4</a>`:""}${remakeButton}${uploadButton}${scrapButton}</div></div>`}
+    return {key:String(versionId||storyId+"#v"+(v.version||1)),html:`<div class="videoRow" data-story-id="${esc(storyId)}" data-version-id="${esc(versionId)}"><div class="videoInfo"><strong>${esc(v.productionMode==="FRAMING_EXPOSURE"?"Narrative Review: "+String(v.topic||storyId).replace(/^Narrative Review:\s*/i,""):v.productionMode==="MEME_RAGEBAIT"?"Meme Roast: "+String(v.topic||storyId):v.topic||storyId)} // V${num(v.version)||1}${v.current?" // CURRENT":""} // ${esc(v.productionMode||"STANDARD")}</strong><small>${esc(v.filename||"")} // ${v.completedAt?new Date(v.completedAt).toLocaleString():""}${tech?"<br>"+esc(tech):""}</small>${approved?lifecycle:`${v.uploaded?lifecycle:""}<span class="uploadBadge scrapped">NOT VERIFIED - DO NOT POST</span>`}${v.scrapReason?`<small class="uploadNote">SCRAP: ${esc(v.scrapReason)}</small>`:""}${v.uploadNote?`<small class="uploadNote">${esc(v.uploadNote)}</small>`:""}</div><div class="videoActions">${approved?`<a href="${href}" target="_blank" rel="noopener noreferrer">OPEN MP4</a>`:privateReview?`<a href="${esc(privateReviewUrl(versionId))}" target="_blank" rel="noopener noreferrer">REVIEW MP4</a>`:""}${remakeButton}${uploadButton}${scrapButton}</div>${versionId?socialPostingPanel(versionId):""}</div>`}
   }),"No completed videos yet.");
 }
 

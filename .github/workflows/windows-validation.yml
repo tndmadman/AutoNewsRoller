@@ -99,6 +99,7 @@ jobs:
         shell: cmd
         run: |
           batch_create_news_videos_windows.bat --self-test
+          java -cp build/classes autonewsroller.posting.SocialPostMetadataSelfTest
           java -cp build/classes autonewsroller.orchestration.ProductionStageTelemetrySelfTest
           java -cp build/classes autonewsroller.orchestration.ProductionServiceReadinessSelfTest
           java -cp build/classes autonewsroller.commandcenter.ControllerRecoverySelfTest
@@ -211,6 +212,7 @@ jobs:
           java -cp build/classes autonewsroller.safety.SafetyScanProgressSelfTest
           java -cp build/classes autonewsroller.safety.SafetyGpuConfigSelfTest
           .venv-safety/bin/python tools/test_persistent_safety_scan.py
+          java -cp build/classes autonewsroller.posting.SocialPostMetadataSelfTest
           java -cp build/classes autonewsroller.orchestration.ProductionStageTelemetrySelfTest
           java -cp build/classes autonewsroller.orchestration.ProductionServiceReadinessSelfTest
           java -cp build/classes autonewsroller.commandcenter.ControllerRecoverySelfTest

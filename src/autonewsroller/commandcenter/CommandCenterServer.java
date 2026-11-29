@@ -84,6 +84,7 @@ public final class CommandCenterServer {
         server.createContext("/api/jobs/claim",this::claim);
         server.createContext("/api/jobs/",this::jobs);
         server.createContext("/api/review-video",this::reviewVideo);
+        server.createContext("/api/social-posting",this::socialPosting);
         server.createContext("/videos/",this::videos);
         server.createContext("/",this::staticFiles);
         server.start();
@@ -190,6 +191,20 @@ public final class CommandCenterServer {
                 throw new IOException(detector+" did not validate the current safety policy");
             return result;
         }finally{Files.deleteIfExists(stderr);}
+    }
+
+    private void socialPosting(HttpExchange x)throws IOException{
+        if(!api(x))return;
+        String method=x.getRequestMethod();
+        if(!"GET".equals(method)&&!"POST".equals(method)){method(x);return;}
+        Map<String,String> q=query(x.getRequestURI());
+        try{
+            if("true".equals(q.get("backfill"))){json(x,200,store.socialPostingBackfill("POST".equals(method),cfg));return;}
+            String version=q.getOrDefault("versionId","");
+            if(version.isBlank()||version.length()>256){json(x,400,Map.of("error","Invalid video version"));return;}
+            json(x,200,store.socialPosting(version,"POST".equals(method),cfg));
+        }catch(IllegalArgumentException e){json(x,400,Map.of("error","Invalid video version or posting configuration"));}
+        catch(RuntimeException e){json(x,500,Map.of("error","Posting metadata could not be saved or read"));}
     }
 
     private void state(HttpExchange x)throws IOException{
