@@ -28,3 +28,6 @@ metadata, WAV validity, captions, duration, A/V sync and restart persistence.
 Switch the generator during an active claim and verify the next claim uses the
 new selection. Confirm an old worker cannot claim an explicit voice job.
 No GPU performance or voice-match guarantee is made.
+
+### Windows symlink restrictions
+If Hugging Face reports WinError 1314, the installer automatically retries the affected model in `output/runtime/qwen_models` using regular files. The server uses that completed local snapshot. Existing successful downloads remain in the Hugging Face cache. The affected model may need additional disk space or another download. Do not delete the existing cache just to fix this error. SoX on PATH may be needed for some audio processing; Flash Attention is optional for the configured SDPA backend.

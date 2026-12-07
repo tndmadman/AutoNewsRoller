@@ -16,7 +16,9 @@ if not exist ".venv-qwen3-tts\Scripts\python.exe" py -3.11 -m venv .venv-qwen3-t
 ".venv-qwen3-tts\Scripts\python.exe" -m pip install -r requirements-qwen3-tts.txt qwen-tts || goto fail
 ".venv-qwen3-tts\Scripts\python.exe" -c "import torch,qwen_tts; assert torch.cuda.is_available(), 'CUDA unavailable'; print(torch.cuda.get_device_name(0))" || goto fail
 echo Downloading Qwen models to the local Hugging Face cache...
-".venv-qwen3-tts\Scripts\python.exe" -c "from huggingface_hub import snapshot_download; [snapshot_download('Qwen/Qwen3-TTS-12Hz-1.7B-'+m) for m in ('CustomVoice','VoiceDesign','Base')]" || goto fail
+".venv-qwen3-tts\Scripts\python.exe" tools\download_qwen_models.py || goto fail
+where sox >nul 2>&1
+if errorlevel 1 echo NOTE: SoX executable not found on PATH. Install SoX if audio processing requires it.
 echo Setup complete. Restart the controller, workers and any old Qwen helper.
 echo Choose the narration generator and voice in the Command Center.
 pause

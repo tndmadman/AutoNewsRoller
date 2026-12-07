@@ -32,7 +32,8 @@ def load_model(model_id=MODEL_ID):
         if not torch.cuda.is_available(): raise RuntimeError('Qwen3-TTS requires CUDA; PyTorch cannot see an NVIDIA GPU.')
         from qwen_tts import Qwen3TTSModel
         dtype=torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
-        MODEL=Qwen3TTSModel.from_pretrained(model_id,device_map='cuda:0',dtype=dtype,attn_implementation=os.environ.get('AUTONEWS_QWEN3_ATTN','sdpa'))
+        from download_qwen_models import model_source
+        MODEL=Qwen3TTSModel.from_pretrained(model_source(model_id),device_map='cuda:0',dtype=dtype,attn_implementation=os.environ.get('AUTONEWS_QWEN3_ATTN','sdpa'))
         TORCH=torch;LOADED_ID=model_id
 
 def release_model():
