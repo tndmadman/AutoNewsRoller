@@ -32,6 +32,7 @@ public final class WorkerWebConsole implements AutoCloseable {
     private final Semaphore sseSlots=new Semaphore(MAX_SUBSCRIBERS);
     private final Deque<Map<String,Object>> logs=new ArrayDeque<>(),jobs=new ArrayDeque<>();
     private final AtomicBoolean diagnosticRunning=new AtomicBoolean();
+    private VoiceProfileStore voiceProfiles(){return new VoiceProfileStore(root,cfg.get("ffmpegCommand","ffmpeg"));}
     private final ExecutorService voiceExecutor=Executors.newSingleThreadExecutor(r->new Thread(r,"worker-voice-test"));
     private record VoicePreview(String status,String id,String engine,String voice,String error,long elapsedMs,byte[] wav){}
     private volatile VoicePreview voicePreview=new VoicePreview("IDLE","","","","",0,null);
@@ -44,6 +45,8 @@ public final class WorkerWebConsole implements AutoCloseable {
         if(!(body.get("text") instanceof String raw)||raw.isBlank()||raw.length()>1000)
             throw new IllegalArgumentException("Enter 1–1000 characters of sample text");
         VoiceSelection selected=VoiceSelection.from(body);
+        if("qwen-clone".equals(selected.engine())&&!voiceProfiles().ids().contains(selected.voice()))
+            throw new IllegalArgumentException("Reference profile is not available on this worker");
         if("auto".equals(selected.engine()))throw new IllegalArgumentException("Choose a specific generator and voice");
         synchronized(lock){
             if("RUNNING".equals(voicePreview.status()))throw new IllegalStateException("Voice test already running");
@@ -362,7 +365,7 @@ public final class WorkerWebConsole implements AutoCloseable {
             if(path.startsWith("/api/worker/")){
                 if(method.equals("GET")){switch(path){
                     case "/api/worker/health"->json(x,200,Map.of("ok",true,"service","worker-console"));
-                    case "/api/worker/voice-test/options"->json(x,200,Map.of("options",VoiceSelection.options()));
+                    case "/api/worker/voice-test/options"->json(x,200,Map.of("options",VoiceSelection.options(voiceProfiles().ids())));
                     case "/api/worker/voice-test/status"->json(x,200,voiceTestStatus());
                     case "/api/worker/voice-test/audio"->voiceAudio(x);
                     case "/api/worker/status"->json(x,200,status());
@@ -378,12 +381,21 @@ public final class WorkerWebConsole implements AutoCloseable {
                    !String.valueOf(x.getRequestHeaders().getFirst("Content-Type")).startsWith("application/json")){
                     json(x,403,Map.of("error","Invalid local request"));return;
                 }
-                byte[] body=x.getRequestBody().readNBytes(MAX_BODY+1);
-                if(body.length>MAX_BODY){json(x,413,Map.of("error","Body too large"));return;}
+                int bodyLimit=path.equals("/api/worker/voice-profiles")?6*1024*1024:MAX_BODY;
+                byte[] body=x.getRequestBody().readNBytes(bodyLimit+1);
+                if(body.length>bodyLimit){json(x,413,Map.of("error","Body too large"));return;}
                 Map<String,Object> payload;
                 try{payload=Json.object(Json.parse(new String(body,StandardCharsets.UTF_8)));}
                 catch(Exception ex){json(x,400,Map.of("error","Invalid JSON"));return;}
                 switch(path){
+                    case "/api/worker/voice-profiles"->{
+                        try{
+                            String id=voiceProfiles().save(payload);
+                            json(x,201,Map.of("id",id,"options",VoiceSelection.options(voiceProfiles().ids())));
+                        }catch(IllegalArgumentException ex){json(x,400,Map.of("error",safe(ex.getMessage())));}
+                        catch(IllegalStateException ex){json(x,409,Map.of("error",safe(ex.getMessage())));}
+                        catch(Exception ex){json(x,500,Map.of("error","Could not save reference: "+safe(ex.getMessage())));}
+                    }
                     case "/api/worker/voice-test"->{
                         try{json(x,202,startVoiceTest(payload));}
                         catch(IllegalArgumentException ex){json(x,400,Map.of("error",ex.getMessage()));}

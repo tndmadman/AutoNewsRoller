@@ -11,14 +11,14 @@ public final class QwenNarrator implements NarrationEngine {
     private final String url,mode;
     public QwenNarrator(Path root,String url){this(root,url,"fallback");}
     public QwenNarrator(Path root,String url,String mode){this.root=root;this.url=url;this.mode=mode;}
-    public String name(){return "fallback".equals(mode)?"Qwen3 fallback":"qwen-design".equals(mode)?"Qwen3 VoiceDesign":"Qwen3 CustomVoice";}
+    public String name(){return "fallback".equals(mode)?"Qwen3 fallback":"qwen-design".equals(mode)?"Qwen3 VoiceDesign":"qwen-clone".equals(mode)?"Qwen3 Voice Clone":"Qwen3 CustomVoice";}
     public NarrationResult narrate(String text,String voice,Path output)throws Exception{
         Files.createDirectories(output.getParent());
         Path txt=output.resolveSibling(output.getFileName()+".txt");
         Files.writeString(txt,text,StandardCharsets.UTF_8);Files.deleteIfExists(output);
         try(GpuLane ignored=GpuLane.shared(root.resolve("output/runtime/gpu_ai_lane.lock"))){
             String py=Files.isRegularFile(root.resolve(".venv-qwen3-tts/Scripts/python.exe"))?root.resolve(".venv-qwen3-tts/Scripts/python.exe").toString():"python";
-            ProcessBuilder b=new ProcessBuilder(py,root.resolve("tools/qwen3_tts.py").toString(),"--server",url,"--text-file",txt.toString(),"--output",output.toString(),"--voice",voice,"--mode","qwen-design".equals(mode)?"design":"custom");
+            ProcessBuilder b=new ProcessBuilder(py,root.resolve("tools/qwen3_tts.py").toString(),"--server",url,"--text-file",txt.toString(),"--output",output.toString(),"--voice",voice,"--mode","qwen-design".equals(mode)?"design":"qwen-clone".equals(mode)?"clone":"custom");
             ProcessRunner.run(b,1800);
         }
         if(!Files.isRegularFile(output)||Files.size(output)<128)throw new IllegalStateException("Qwen3-TTS did not create WAV");

@@ -135,6 +135,17 @@
 
     <section class="view" id="tab-voice-test" aria-label="Voice test">
       <div class="section-title">VOICE TEST / AUDIO ONLY <small>NO VIDEO JOB OR UPLOAD</small></div>
+      <form class="panel form" id="voiceImportForm">
+        <div class="panel-top">IMPORT REFERENCE VOICE <span>QWEN3 BASE / LOCAL STORAGE</span></div>
+        <label>PROFILE NAME <input id="profileName" maxlength="48" required placeholder="My narrator"></label>
+        <label>REFERENCE AUDIO <input id="profileAudio" type="file" accept=".wav,.mp3,audio/wav,audio/mpeg" required></label>
+        <p class="smallprint">3–30 seconds, one speaker, ideally no music or effects. Maximum 4 MiB.</p>
+        <label class="tick"><input id="profileXvector" type="checkbox" checked> X-vector only (no transcript needed)</label>
+        <label>REFERENCE TRANSCRIPT <textarea id="profileTranscript" maxlength="3000" rows="3" disabled></textarea></label>
+        <label class="tick"><input id="profileAuthorized" type="checkbox" required> I have permission to reproduce this voice.</label>
+        <button id="profileSave" type="submit">SAVE REFERENCE PROFILE</button>
+        <p id="profileImportStatus" role="status" aria-live="polite">Saved profiles appear in the voice selector. Use only authorized voices; disclose synthetic narration.</p>
+      </form>
       <form class="panel form" id="voiceTestForm">
         <div class="panel-top">NARRATION PREVIEW <span>LOCAL GPU WORKER</span></div>
         <p class="smallprint">Pause the worker and let its active claim finish, or drain it. Testing never changes the controller's saved narration choice.</p>

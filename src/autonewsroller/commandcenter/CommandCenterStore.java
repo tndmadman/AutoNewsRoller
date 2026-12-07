@@ -25,9 +25,25 @@ public final class CommandCenterStore {
     private boolean autoQueue;
     private autonewsroller.tts.VoiceSelection narration=new autonewsroller.tts.VoiceSelection("auto","auto");
     public synchronized Map<String,Object> narrationSetting(){return narration.toMap();}
+    private boolean workerHasVoice(Map<String,Object> worker,String id){
+        if(worker==null||!(worker.get("capabilities") instanceof List<?> capabilities)||!capabilities.contains("voice_profiles_v1")
+            ||!(worker.get("voiceProfiles") instanceof List<?> profiles)||!profiles.contains(id))return false;
+        try{return Instant.parse(String.valueOf(worker.get("lastSeen"))).isAfter(Instant.now().minusSeconds(45));}
+        catch(Exception ex){return false;}
+    }
+    public synchronized Map<String,List<String>> narrationOptions(){
+        Set<String> ids=new TreeSet<>();
+        for(var worker:workers.values())if(worker.get("voiceProfiles") instanceof List<?> profiles)
+            for(Object id:profiles.stream().limit(32).toList())
+                if(id instanceof String s&&autonewsroller.tts.VoiceSelection.validProfileId(s)&&workerHasVoice(worker,s))ids.add(s);
+        if("qwen-clone".equals(narration.engine()))ids.add(narration.voice());
+        return autonewsroller.tts.VoiceSelection.options(ids);
+    }
     public synchronized Map<String,Object> setNarrationSetting(Map<String,Object> body){
         if(!body.containsKey("engine")||!body.containsKey("voice"))throw new IllegalArgumentException("engine and voice required");
         var next=autonewsroller.tts.VoiceSelection.from(body);
+        if("qwen-clone".equals(next.engine())&&workers.values().stream().noneMatch(w->workerHasVoice(w,next.voice())))
+            throw new IllegalArgumentException("No connected worker advertises this voice profile");
         var previous=narration;narration=next;
         try{persistRequired();}catch(java.io.UncheckedIOException failure){narration=previous;throw failure;}
         return narration.toMap();
@@ -1871,6 +1887,9 @@ public final class CommandCenterStore {
     private static double number(Object x){return x instanceof Number n?n.doubleValue():0;}
     private static int integer(Object x){return x instanceof Number n?n.intValue():0;}
     private boolean claimEligible(Map<String,Object>m,String workerId){
+        if("qwen-clone".equals(narration.engine())&&!workerHasVoice(workers.get(workerId),narration.voice())){
+            m.put("stage","WAITING_FOR_COMPATIBLE_WORKER");m.put("detail","Waiting for a worker with voice profile "+narration.voice());return false;
+        }
         if(!"auto".equals(narration.engine())){
             Map<String,Object> voiceWorker=workers.get(workerId);
             if(voiceWorker==null||!(voiceWorker.get("capabilities") instanceof List<?> voiceCapabilities)||!voiceCapabilities.contains("narration_selection_v1")){

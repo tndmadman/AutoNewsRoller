@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Persistent lazy Qwen3-TTS 1.7B CustomVoice server with explicit GPU release and owned shutdown."""
-import gc, io, json, os, threading, traceback, wave
+import gc, io, json, os, re, threading, traceback, wave
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -64,12 +64,26 @@ def designed_voice(text,language,speaker):
     load_model(BASE_ID)
     return MODEL.generate_voice_clone(text=text,language=language,ref_audio=str(ref),ref_text=PROFILE_TEXT)
 
+def imported_voice(text,language,speaker):
+    if not isinstance(speaker,str) or not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,35}-[a-f0-9]{12}',speaker):
+        raise ValueError('Invalid imported voice profile ID')
+    directory=PROFILE_DIR/'imported'/speaker
+    profile=json.loads((directory/'profile.json').read_text(encoding='utf-8'))
+    ref=directory/'reference.wav'
+    if profile.get('id')!=speaker or profile.get('authorized') is not True or not ref.is_file():
+        raise ValueError('Imported voice is not available or authorized on this worker')
+    xvector=profile.get('xvectorOnly') is True
+    transcript=profile.get('transcript','')
+    if not xvector and not transcript.strip():raise ValueError('Reference transcript required')
+    load_model(BASE_ID)
+    return MODEL.generate_voice_clone(text=text,language=language,ref_audio=str(ref),ref_text=None if xvector else transcript,x_vector_only_mode=xvector)
+
 class H(BaseHTTPRequestHandler):
     def sendj(self,status,obj):
         d=json.dumps(obj,separators=(',',':')).encode();self.send_response(status);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(d)));self.end_headers();self.wfile.write(d)
     def body(self):return json.loads(self.rfile.read(int(self.headers.get('Content-Length','0'))).decode())
     def do_GET(self):
-        if self.path.rstrip('/')=='/health':self.sendj(200,{'ok':True,'model':MODEL_ID,'model_loaded':MODEL is not None,'voice_design':True,'gpu_release':True,'owner_token':OWNER_TOKEN or None});return
+        if self.path.rstrip('/')=='/health':self.sendj(200,{'ok':True,'model':MODEL_ID,'model_loaded':MODEL is not None,'voice_design':True,'voice_clone':True,'gpu_release':True,'owner_token':OWNER_TOKEN or None});return
         self.sendj(404,{'ok':False,'error':'not found'})
     def do_POST(self):
         global MODEL
@@ -88,6 +102,8 @@ class H(BaseHTTPRequestHandler):
                 mode=p.get('mode','custom')
                 if mode=='design':
                     wavs,sr=designed_voice(text,p.get('language','English'),p.get('speaker'))
+                elif mode=='clone':
+                    wavs,sr=imported_voice(text,p.get('language','English'),p.get('speaker'))
                 elif mode=='custom':
                     load_model()
                     wavs,sr=MODEL.generate_custom_voice(text=text,language=p.get('language','English'),speaker=p.get('speaker','Ryan'),instruct=p.get('instruct','Speak clearly in a neutral news delivery.'))

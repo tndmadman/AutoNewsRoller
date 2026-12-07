@@ -215,7 +215,7 @@ async function saveSettings(ev){
   finally{b.disabled=false}
 }
 let testOptions=null,voiceTestPolling=false,voiceSubmitting=false,voiceAudioId="";
-const testLabels={kokoro:"Kokoro","qwen-custom":"Qwen3 CustomVoice","qwen-design":"Qwen3 VoiceDesign"};
+const testLabels={kokoro:"Kokoro","qwen-custom":"Qwen3 CustomVoice","qwen-design":"Qwen3 VoiceDesign","qwen-clone":"Qwen3 Voice Clone"};
 function fillTestVoices(){
   const el=$("testVoice");el.replaceChildren();
   for(const voice of testOptions?.[$("testEngine").value]||[]){
@@ -223,17 +223,18 @@ function fillTestVoices(){
     option.textContent=voice==="invisible-sun"?"INVISIBLE SUN — cinematic":voice;el.append(option);
   }
 }
-async function loadVoiceTestOptions(){
-  if(testOptions)return;
+async function loadVoiceTestOptions(force=false,preferred=""){
+  if(testOptions&&!force)return;
   try{
     testOptions=(await api("voice-test/options")).options;
     const el=$("testEngine");el.replaceChildren();
     for(const engine of Object.keys(testLabels)){
-      if(!testOptions[engine])continue;
+      if(!testOptions[engine]?.length)continue;
       const option=document.createElement("option");option.value=engine;option.textContent=testLabels[engine];el.append(option);
     }
-    if(testOptions["qwen-design"])el.value="qwen-design";
-    fillTestVoices();el.disabled=false;$("testVoice").disabled=false;$("generateVoiceTest").disabled=false;
+    if(preferred&&testOptions["qwen-clone"]?.includes(preferred))el.value="qwen-clone";
+    else if(testOptions["qwen-design"])el.value="qwen-design";
+    fillTestVoices();if(preferred)$("testVoice").value=preferred;el.disabled=false;$("testVoice").disabled=false;$("generateVoiceTest").disabled=false;
   }catch(e){val("voiceTestStatus","OPTIONS UNAVAILABLE / "+e.message)}
 }
 function renderVoiceTest(p){
@@ -259,6 +260,28 @@ async function pollVoiceTest(){
   catch(e){val("voiceTestStatus","STATUS UNAVAILABLE / "+e.message)}
   finally{voiceTestPolling=false}
 }
+$("profileXvector").addEventListener("change",()=>{
+  $("profileTranscript").disabled=$("profileXvector").checked;
+  $("profileTranscript").required=!$("profileXvector").checked;
+});
+$("voiceImportForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const file=$("profileAudio").files[0],button=$("profileSave");
+  if(!file||file.size>4*1024*1024){val("profileImportStatus","Choose a WAV or MP3 up to 4 MiB");return;}
+  const format=file.name.toLowerCase().split(".").pop();
+  if(!["wav","mp3"].includes(format)){val("profileImportStatus","Only WAV or MP3 supported");return;}
+  button.disabled=true;val("profileImportStatus","IMPORTING REFERENCE...");
+  try{
+    const bytes=new Uint8Array(await file.arrayBuffer());let binary="";
+    for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384));
+    const result=await post("voice-profiles",{name:$("profileName").value,format,audio:btoa(binary),
+      xvectorOnly:$("profileXvector").checked,transcript:$("profileTranscript").value,authorized:$("profileAuthorized").checked});
+    await loadVoiceTestOptions(true,result.id);
+    val("profileImportStatus","SAVED / "+result.id+" — generate a sample below. Refresh controller voice settings after the worker heartbeat.");
+    $("voiceImportForm").reset();$("profileTranscript").disabled=true;$("profileTranscript").required=false;
+  }catch(err){val("profileImportStatus","IMPORT FAILED / "+err.message);}
+  finally{button.disabled=false;}
+});
 $("testEngine").addEventListener("change",fillTestVoices);
 $("voiceTestForm").addEventListener("submit",async e=>{
   e.preventDefault();if(voiceSubmitting||!testOptions)return;

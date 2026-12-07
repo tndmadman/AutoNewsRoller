@@ -1081,7 +1081,7 @@ function drawRadar(){
 }
 window.addEventListener('resize',drawRadar,{passive:true});
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(drawRadar).observe($("#radarCanvas"));
-const narrationLabels={auto:"Automatic (Kokoro → Qwen)",kokoro:"Kokoro","qwen-custom":"Qwen3 CustomVoice","qwen-design":"Qwen3 VoiceDesign"};
+const narrationLabels={auto:"Automatic (Kokoro → Qwen)",kokoro:"Kokoro","qwen-custom":"Qwen3 CustomVoice","qwen-design":"Qwen3 VoiceDesign","qwen-clone":"Qwen3 Voice Clone"};
 let narrationOptions={};
 function fillNarrationVoices(selected){
   const el=$("#narrationVoice");el.replaceChildren();
@@ -1093,7 +1093,7 @@ function fillNarrationVoices(selected){
 function applyNarrationSettings(result){
   narrationOptions=result.options;const el=$("#narrationEngine");el.replaceChildren();
   for(const engine of Object.keys(narrationLabels)){
-    if(!narrationOptions[engine])continue;
+    if(!narrationOptions[engine]?.length)continue;
     const o=document.createElement("option");o.value=engine;o.textContent=narrationLabels[engine];el.append(o);
   }
   el.value=result.selection.engine;fillNarrationVoices(result.selection.voice);

@@ -117,6 +117,8 @@ public final class WorkerConsoleSelfTest {
             require(call(port,"/api/worker/health","GET","",Map.of()).statusCode()==200,"health works");
             var headers=Map.of("Content-Type","application/json","X-Worker-Request","1");
             require(call(port,"/api/worker/voice-test/options","GET","",Map.of()).body().contains("invisible-sun"),"voice catalog");
+            require(call(port,"/api/worker/voice-profiles","POST","{}",headers).statusCode()==400,"reference permission required");
+            require(call(port,"/api/worker/voice-test","POST",Json.stringify(Map.of("engine","qwen-clone","voice","unknown-123456789abc","text","Test")),headers).statusCode()==400,"missing local profile rejected");
             require(call(port,"/api/worker/voice-test/status","GET","",Map.of()).body().contains("IDLE"),"preview idle");
             require(call(port,"/api/worker/voice-test/audio?id=unknown","GET","",Map.of()).statusCode()==404,"unknown audio rejected");
             require(call(port,"/api/worker/voice-test","POST","{}",Map.of("Content-Type","application/json")).statusCode()==403,"voice test CSRF protection");
