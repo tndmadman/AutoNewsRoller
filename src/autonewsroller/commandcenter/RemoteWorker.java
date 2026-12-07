@@ -39,6 +39,18 @@ public final class RemoteWorker {
     private volatile Instant lastContact,lastHeartbeat,lastErrorAt;
     private volatile int failures;
     private volatile boolean running=true,paused=false,draining=false;
+    private boolean claimBusy,voiceTestReserved;
+    /** Reserve an idle paused worker against the claim loop. */
+    public synchronized boolean reserveVoiceTest(){
+        if(!paused||draining||claimBusy||voiceTestReserved)return false;
+        voiceTestReserved=true;return true;
+    }
+    public synchronized void releaseVoiceTest(){voiceTestReserved=false;}
+    private synchronized boolean beginClaim(){
+        if(paused||draining||voiceTestReserved)return false;
+        claimBusy=true;return true;
+    }
+    private synchronized void endClaim(){claimBusy=false;}
     private volatile boolean controllerSafetyScanningEnabled=true;
     private volatile ProductionStageTelemetry telemetry;
 
@@ -74,12 +86,13 @@ public final class RemoteWorker {
             while(running){
                 try{
                     if(draining){running=false;break;}
-                    if(paused){Thread.sleep(250);continue;}
-                    // Claim may already be in flight when Pause or Drain arrives.
-                    // Always complete any returned claim, regardless of the new control state.
-                    Map<String,Object> job=claim();
-                    if(job==null){Thread.sleep(1500);continue;}
-                    runJob(job);
+                    if(!beginClaim()){Thread.sleep(250);continue;}
+                    // A returned claim must finish, even when paused in flight.
+                    try{
+                        Map<String,Object> job=claim();
+                        if(job==null){Thread.sleep(1500);continue;}
+                        runJob(job);
+                    }finally{endClaim();}
                 }catch(InterruptedException e){Thread.currentThread().interrupt();break;}
                 catch(Exception e){
                     error("controller",e);

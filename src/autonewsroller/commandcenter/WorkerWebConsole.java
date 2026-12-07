@@ -1,6 +1,7 @@
 package autonewsroller.commandcenter;
 
 import autonewsroller.config.NewsConfig;
+import autonewsroller.tts.*;
 import autonewsroller.util.Json;
 import com.sun.net.httpserver.*;
 import java.awt.Desktop;
@@ -31,6 +32,73 @@ public final class WorkerWebConsole implements AutoCloseable {
     private final Semaphore sseSlots=new Semaphore(MAX_SUBSCRIBERS);
     private final Deque<Map<String,Object>> logs=new ArrayDeque<>(),jobs=new ArrayDeque<>();
     private final AtomicBoolean diagnosticRunning=new AtomicBoolean();
+    private final ExecutorService voiceExecutor=Executors.newSingleThreadExecutor(r->new Thread(r,"worker-voice-test"));
+    private record VoicePreview(String status,String id,String engine,String voice,String error,long elapsedMs,byte[] wav){}
+    private volatile VoicePreview voicePreview=new VoicePreview("IDLE","","","","",0,null);
+    private Map<String,Object> voiceTestStatus(){
+        VoicePreview p=voicePreview;
+        return Map.of("status",p.status(),"id",p.id(),"engine",p.engine(),"voice",p.voice(),
+            "error",p.error(),"elapsedMs",p.elapsedMs(),"audioAvailable",p.wav()!=null);
+    }
+    private Map<String,Object> startVoiceTest(Map<String,Object> body){
+        if(!(body.get("text") instanceof String raw)||raw.isBlank()||raw.length()>1000)
+            throw new IllegalArgumentException("Enter 1–1000 characters of sample text");
+        VoiceSelection selected=VoiceSelection.from(body);
+        if("auto".equals(selected.engine()))throw new IllegalArgumentException("Choose a specific generator and voice");
+        synchronized(lock){
+            if("RUNNING".equals(voicePreview.status()))throw new IllegalStateException("Voice test already running");
+            RemoteWorker current=worker;
+            if(current!=null&&!current.reserveVoiceTest())
+                throw new IllegalStateException("Pause the worker and wait for its current claim to finish, or drain it");
+            String id=UUID.randomUUID().toString();
+            voicePreview=new VoicePreview("RUNNING",id,selected.engine(),selected.voice(),"",0,null);
+            try{voiceExecutor.execute(()->generateVoiceTest(selected,raw.trim(),id,current));}
+            catch(RuntimeException ex){
+                if(current!=null)current.releaseVoiceTest();
+                voicePreview=new VoicePreview("FAILED",id,selected.engine(),selected.voice(),"Voice executor unavailable",0,null);
+                throw ex;
+            }
+            return voiceTestStatus();
+        }
+    }
+    private void generateVoiceTest(VoiceSelection selected,String text,String id,RemoteWorker reserved){
+        long start=System.nanoTime();Path dir=null;VoicePreview result;
+        try{
+            Path base=root.resolve("output/runtime/voice_tests");Files.createDirectories(base);
+            dir=Files.createTempDirectory(base,"preview-");
+            Path wav=dir.resolve("sample.wav");
+            NarrationEngine generator="kokoro".equals(selected.engine())
+                ?new KokoroNarrator(root,cfg.getDouble("kokoroSpeed",0.92))
+                :new QwenNarrator(root,cfg.get("qwenUrl","http://127.0.0.1:8765"),selected.engine());
+            NarrationResult generated=generator.narrate(text,selected.voice(),wav);
+            if(!Files.isRegularFile(wav)||Files.size(wav)<44||Files.size(wav)>16*1024*1024)
+                throw new IOException("Invalid or oversized preview WAV");
+            byte[] data=Files.readAllBytes(wav);
+            if(!"RIFF".equals(new String(data,0,4,StandardCharsets.US_ASCII))||
+               !"WAVE".equals(new String(data,8,4,StandardCharsets.US_ASCII)))
+                throw new IOException("Preview is not a WAV file");
+            result=new VoicePreview("READY",id,generated.engine(),generated.voice(),"",(System.nanoTime()-start)/1000000,data);
+        }catch(Exception ex){
+            result=new VoicePreview("FAILED",id,selected.engine(),selected.voice(),safe(ex.getMessage()),(System.nanoTime()-start)/1000000,null);
+        }finally{
+            if(dir!=null)try(var files=Files.walk(dir)){
+                for(Path path:files.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(path);
+            }catch(IOException ex){log("WARN","voice-test","Could not remove preview workspace");}
+            if(reserved!=null)reserved.releaseVoiceTest();
+        }
+        synchronized(lock){voicePreview=result;}
+    }
+    private void voiceAudio(HttpExchange x)throws IOException{
+        VoicePreview p=voicePreview;
+        if(p.wav()==null||!Objects.equals(x.getRequestURI().getRawQuery(),"id="+p.id())){
+            json(x,404,Map.of("error","Preview not available"));return;
+        }
+        x.getResponseHeaders().set("Content-Type","audio/wav");
+        x.getResponseHeaders().set("Cache-Control","no-store");
+        x.getResponseHeaders().set("X-Content-Type-Options","nosniff");
+        x.sendResponseHeaders(200,p.wav().length);
+        try(OutputStream out=x.getResponseBody()){out.write(p.wav());}
+    }
     private volatile Map<String,Object> metrics=Map.of("status","measuring"),diagnostics=Map.of("status","NOT CHECKED","results",List.of());
     private volatile long metricsAt=0;
     private volatile Map<String,Object> preferences;
@@ -95,7 +163,7 @@ public final class WorkerWebConsole implements AutoCloseable {
     @Override public void close(){
         synchronized(lock){restartRequested=false;if(worker!=null)worker.drain();}
         if(server!=null)server.stop(1);
-        sampler.shutdownNow();workers.shutdown();httpThreads.shutdownNow();
+        sampler.shutdownNow();workers.shutdown();voiceExecutor.shutdown();httpThreads.shutdownNow();
         // Do not interrupt an owned render. A live non-daemon worker thread will finish its claim.
     }
     public int port(){return port;}
@@ -137,6 +205,8 @@ public final class WorkerWebConsole implements AutoCloseable {
     public Map<String,Object> control(String action){
         synchronized(lock){
             boolean alive=workerThread!=null&&workerThread.isAlive();
+            if("RUNNING".equals(voicePreview.status())&&Set.of("start","resume","restart").contains(action))
+                throw new IllegalStateException("Wait for the voice test to finish");
             switch(action){
                 case "start"->{
                     if(alive)throw new IllegalStateException("Worker is already running");
@@ -292,6 +362,9 @@ public final class WorkerWebConsole implements AutoCloseable {
             if(path.startsWith("/api/worker/")){
                 if(method.equals("GET")){switch(path){
                     case "/api/worker/health"->json(x,200,Map.of("ok",true,"service","worker-console"));
+                    case "/api/worker/voice-test/options"->json(x,200,Map.of("options",VoiceSelection.options()));
+                    case "/api/worker/voice-test/status"->json(x,200,voiceTestStatus());
+                    case "/api/worker/voice-test/audio"->voiceAudio(x);
                     case "/api/worker/status"->json(x,200,status());
                     case "/api/worker/metrics"->json(x,200,metricsStatus());
                     case "/api/worker/jobs"->{List<Map<String,Object>> copy; synchronized(jobs){copy=new ArrayList<>(jobs);}json(x,200,Map.of("jobs",copy));}
@@ -311,6 +384,11 @@ public final class WorkerWebConsole implements AutoCloseable {
                 try{payload=Json.object(Json.parse(new String(body,StandardCharsets.UTF_8)));}
                 catch(Exception ex){json(x,400,Map.of("error","Invalid JSON"));return;}
                 switch(path){
+                    case "/api/worker/voice-test"->{
+                        try{json(x,202,startVoiceTest(payload));}
+                        catch(IllegalArgumentException ex){json(x,400,Map.of("error",ex.getMessage()));}
+                        catch(IllegalStateException ex){json(x,409,Map.of("error",ex.getMessage()));}
+                    }
                     case "/api/worker/control"->{
                         try{json(x,202,control(String.valueOf(payload.getOrDefault("action",""))));}
                         catch(IllegalArgumentException ex){json(x,400,Map.of("error",ex.getMessage()));}

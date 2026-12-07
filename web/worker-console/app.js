@@ -106,6 +106,7 @@ function selectTab(name){
   for(const view of document.querySelectorAll(".view"))view.classList.toggle("active",view.id==="tab-"+name);
   if(name==="logs")refreshLogs();if(name==="history")refreshJobs();if(name==="diagnostics")refreshDiagnostics();
   if(name==="settings")refreshSettings();
+  if(name==="voice-test"){loadVoiceTestOptions();pollVoiceTest();}
 }
 async function action(name){
   if(state.busy)return;state.busy=true;if(state.worker)renderStatus({worker:state.worker,metrics:state.metrics});
@@ -213,6 +214,60 @@ async function saveSettings(ev){
   catch(e){issue("SAVE FAILED / "+e.message,true)}
   finally{b.disabled=false}
 }
+let testOptions=null,voiceTestPolling=false,voiceSubmitting=false,voiceAudioId="";
+const testLabels={kokoro:"Kokoro","qwen-custom":"Qwen3 CustomVoice","qwen-design":"Qwen3 VoiceDesign"};
+function fillTestVoices(){
+  const el=$("testVoice");el.replaceChildren();
+  for(const voice of testOptions?.[$("testEngine").value]||[]){
+    const option=document.createElement("option");option.value=voice;
+    option.textContent=voice==="invisible-sun"?"INVISIBLE SUN — cinematic":voice;el.append(option);
+  }
+}
+async function loadVoiceTestOptions(){
+  if(testOptions)return;
+  try{
+    testOptions=(await api("voice-test/options")).options;
+    const el=$("testEngine");el.replaceChildren();
+    for(const engine of Object.keys(testLabels)){
+      if(!testOptions[engine])continue;
+      const option=document.createElement("option");option.value=engine;option.textContent=testLabels[engine];el.append(option);
+    }
+    if(testOptions["qwen-design"])el.value="qwen-design";
+    fillTestVoices();el.disabled=false;$("testVoice").disabled=false;$("generateVoiceTest").disabled=false;
+  }catch(e){val("voiceTestStatus","OPTIONS UNAVAILABLE / "+e.message)}
+}
+function renderVoiceTest(p){
+  const running=p.status==="RUNNING";
+  $("generateVoiceTest").disabled=running||voiceSubmitting||!testOptions;
+  if(p.status==="READY"&&p.audioAvailable){
+    if(voiceAudioId!==p.id){
+      voiceAudioId=p.id;
+      const url="/api/worker/voice-test/audio?id="+encodeURIComponent(p.id);
+      $("voiceTestAudio").src=url;$("voiceTestDownload").href=url;
+    }
+    $("voiceTestAudio").hidden=false;$("voiceTestDownload").hidden=false;
+    val("voiceTestStatus","READY / "+p.engine+" / "+p.voice+" / "+(p.elapsedMs/1000).toFixed(1)+"s generation");
+  }else{
+    if(voiceAudioId){$("voiceTestAudio").pause();$("voiceTestAudio").removeAttribute("src");$("voiceTestAudio").load();voiceAudioId="";}
+    $("voiceTestAudio").hidden=true;$("voiceTestDownload").hidden=true;$("voiceTestDownload").removeAttribute("href");
+    val("voiceTestStatus",running?"GENERATING AUDIO — first model load may take longer":p.status==="FAILED"?"FAILED / "+p.error:"Choose a generator and voice.");
+  }
+}
+async function pollVoiceTest(){
+  if(voiceTestPolling||voiceSubmitting)return;voiceTestPolling=true;
+  try{renderVoiceTest(await api("voice-test/status"))}
+  catch(e){val("voiceTestStatus","STATUS UNAVAILABLE / "+e.message)}
+  finally{voiceTestPolling=false}
+}
+$("testEngine").addEventListener("change",fillTestVoices);
+$("voiceTestForm").addEventListener("submit",async e=>{
+  e.preventDefault();if(voiceSubmitting||!testOptions)return;
+  voiceSubmitting=true;$("generateVoiceTest").disabled=true;
+  try{renderVoiceTest(await post("voice-test",{engine:$("testEngine").value,voice:$("testVoice").value,text:$("testText").value}));}
+  catch(err){val("voiceTestStatus","TEST NOT STARTED / "+err.message);$("generateVoiceTest").disabled=false;}
+  finally{voiceSubmitting=false;}
+});
+setInterval(()=>{if(document.querySelector("#tab-voice-test.active"))pollVoiceTest()},2000);
 function connectEvents(){
   const events=new EventSource("/api/worker/events");
   events.onmessage=msg=>{try{onWorkerEvent(JSON.parse(msg.data))}catch(e){console.warn("Invalid SSE event",e)}};

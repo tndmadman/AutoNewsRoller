@@ -115,6 +115,14 @@ public final class WorkerConsoleSelfTest {
         try{
             console.start();
             require(call(port,"/api/worker/health","GET","",Map.of()).statusCode()==200,"health works");
+            var headers=Map.of("Content-Type","application/json","X-Worker-Request","1");
+            require(call(port,"/api/worker/voice-test/options","GET","",Map.of()).body().contains("invisible-sun"),"voice catalog");
+            require(call(port,"/api/worker/voice-test/status","GET","",Map.of()).body().contains("IDLE"),"preview idle");
+            require(call(port,"/api/worker/voice-test/audio?id=unknown","GET","",Map.of()).statusCode()==404,"unknown audio rejected");
+            require(call(port,"/api/worker/voice-test","POST","{}",Map.of("Content-Type","application/json")).statusCode()==403,"voice test CSRF protection");
+            require(call(port,"/api/worker/voice-test","POST",Json.stringify(Map.of("engine","kokoro","voice","af_nicole","text","Test")),headers).statusCode()==400,"invalid voice rejected");
+            require(call(port,"/api/worker/voice-test","POST",Json.stringify(Map.of("engine","qwen-design","voice","invisible-sun","text"," ")),headers).statusCode()==400,"empty text rejected");
+            require(call(port,"/api/worker/voice-test","POST",Json.stringify(Map.of("engine","qwen-design","voice","invisible-sun","text","x".repeat(1001))),headers).statusCode()==400,"long text rejected");
             require(call(port,"/api/worker/status","GET","",Map.of()).body().contains("STOPPED"),"initially stopped");
             require(call(port,"/api/worker/control","POST","{\"action\":\"start\"}",
                 Map.of("Content-Type","application/json","Origin","http://evil.example","X-Worker-Request","1")).statusCode()==403,
