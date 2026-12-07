@@ -9,6 +9,11 @@ public final class VoiceSelectionSelfTest {
         if(!"qwen-design".equals(job.get("narrationEngine",""))||!"auto".equals(base.get("narrationEngine","")))throw new AssertionError("Config isolation");
         try{VoiceSelection.from(Map.of("engine","kokoro","voice","af_nicole"));throw new AssertionError("Invalid voice accepted");}
         catch(IllegalArgumentException expected){}
+        var masked=VoiceSelection.from(Map.of("engine","auto","voice","auto","effect","masked","intensity",75));
+        if(!masked.effectsEnabled()||!masked.equals(VoiceSelection.from(masked.toMap())))throw new AssertionError("Effect setting round trip");
+        if(!"masked".equals(masked.apply(base).get("narrationEffect","none")))throw new AssertionError("Effect config");
+        try{VoiceSelection.from(Map.of("effect","masked","intensity",101));throw new AssertionError("Invalid intensity accepted");}
+        catch(IllegalArgumentException expected){}
         System.out.println("VoiceSelectionSelfTest passed");
     }
 }

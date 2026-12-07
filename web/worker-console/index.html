@@ -151,6 +151,9 @@
         <p class="smallprint">Pause the worker and let its active claim finish, or drain it. Testing never changes the controller's saved narration choice.</p>
         <label>GENERATOR <select id="testEngine" disabled></select></label>
         <label>VOICE <select id="testVoice" disabled></select></label>
+        <label>VOICE EFFECT <select id="testEffect"><option value="none">None</option><option value="masked" selected>Masked speaker</option><option value="cinematic">Cinematic antagonist</option><option value="radio">Radio broadcast</option><option value="digital">Digital distortion</option><option value="deep">Deep demonic</option></select></label>
+        <label>EFFECT INTENSITY <input id="testIntensity" type="range" min="0" max="100" value="75"> <output id="testIntensityValue">75%</output></label>
+        <p class="smallprint">Masked speaker at 75% matches the approved distortion preset. Other voices and effects can be auditioned without changing production settings.</p>
         <label>TEST TEXT <textarea id="testText" rows="6" maxlength="1000" required>Here is what we know so far. The latest report raises new questions, and we examine the evidence behind the headlines.</textarea></label>
         <button id="generateVoiceTest" type="submit" disabled>GENERATE AUDIO SAMPLE</button>
         <p id="voiceTestStatus" role="status" aria-live="polite">Select a generator and voice.</p>

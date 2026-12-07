@@ -73,7 +73,7 @@ public final class WorkerWebConsole implements AutoCloseable {
             NarrationEngine generator="kokoro".equals(selected.engine())
                 ?new KokoroNarrator(root,cfg.getDouble("kokoroSpeed",0.92))
                 :new QwenNarrator(root,cfg.get("qwenUrl","http://127.0.0.1:8765"),selected.engine());
-            NarrationResult generated=generator.narrate(text,selected.voice(),wav);
+            NarrationResult generated=VoiceEffects.apply(root,cfg,generator.narrate(text,selected.voice(),wav),selected.effect(),selected.intensity());
             if(!Files.isRegularFile(wav)||Files.size(wav)<44||Files.size(wav)>16*1024*1024)
                 throw new IOException("Invalid or oversized preview WAV");
             byte[] data=Files.readAllBytes(wav);

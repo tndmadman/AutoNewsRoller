@@ -1097,18 +1097,23 @@ function applyNarrationSettings(result){
     const o=document.createElement("option");o.value=engine;o.textContent=narrationLabels[engine];el.append(o);
   }
   el.value=result.selection.engine;fillNarrationVoices(result.selection.voice);
+  $("#narrationEffect").value=result.selection.effect||"none";
+  $("#narrationIntensity").value=String(result.selection.intensity??75);
+  $("#narrationIntensityValue").textContent=$("#narrationIntensity").value+"%";
+  $("#narrationEffect").disabled=false;$("#narrationIntensity").disabled=false;
   el.disabled=false;$("#narrationVoice").disabled=false;$("#narrationSave").disabled=false;
-  $("#narrationStatus").textContent="Saved: "+narrationLabels[result.selection.engine]+" / "+result.selection.voice;
+  $("#narrationStatus").textContent="Saved: "+narrationLabels[result.selection.engine]+" / "+result.selection.voice+" / "+(result.selection.effect||"none")+" "+(result.selection.intensity??75)+"%";
 }
 async function loadNarrationSettings(){
   try{applyNarrationSettings(await api("/api/settings/narration"));}
   catch(e){$("#narrationStatus").textContent="Voice settings unavailable: "+e.message;}
 }
+$("#narrationIntensity").addEventListener("input",()=>{$("#narrationIntensityValue").textContent=$("#narrationIntensity").value+"%"});
 $("#narrationEngine").addEventListener("change",()=>fillNarrationVoices());
 $("#narrationRefresh").addEventListener("click",loadNarrationSettings);
 $("#narrationSave").addEventListener("click",async()=>{
   const button=$("#narrationSave");button.disabled=true;
-  try{applyNarrationSettings(await api("/api/settings/narration",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({engine:$("#narrationEngine").value,voice:$("#narrationVoice").value})}));}
+  try{applyNarrationSettings(await api("/api/settings/narration",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({engine:$("#narrationEngine").value,voice:$("#narrationVoice").value,effect:$("#narrationEffect").value,intensity:Number($("#narrationIntensity").value)})}));}
   catch(e){$("#narrationStatus").textContent="Save failed: "+e.message;}
   finally{button.disabled=false;}
 });

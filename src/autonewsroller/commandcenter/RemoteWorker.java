@@ -374,7 +374,7 @@ public final class RemoteWorker {
             if(cfg.getBool("memePipelineEnabled",true))capabilities.add("meme_ragebait_v1");
             if(cfg.getBool("memeWorthinessEnabled",true))capabilities.add("meme_analysis_v1");
             capabilities.add("narration_selection_v1");capabilities.add("local_draft_v1");capabilities.add("image_safety_setting_v1");capabilities.add("automatic_safety_setting_v2");
-            capabilities.add("voice_profiles_v1");
+            capabilities.add("voice_profiles_v1");capabilities.add("voice_effects_v1");
             m.put("voiceProfiles",new autonewsroller.tts.VoiceProfileStore(root,cfg.get("ffmpegCommand","ffmpeg")).ids());
             m.put("capabilities",capabilities);m.put("contentSafetyScanningEnabled",controllerSafetyScanningEnabled);
             m.put("metrics",metrics.get());m.put("timestamp",Instant.now().toString());

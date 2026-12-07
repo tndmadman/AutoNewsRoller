@@ -65,6 +65,11 @@
       <select id="narrationEngine" disabled></select>
       <label for="narrationVoice">Voice</label>
       <select id="narrationVoice" disabled></select>
+      <label for="narrationEffect">Voice effect</label>
+      <select id="narrationEffect" disabled><option value="none">None</option><option value="masked">Masked speaker</option><option value="cinematic">Cinematic antagonist</option><option value="radio">Radio broadcast</option><option value="digital">Digital distortion</option><option value="deep">Deep demonic</option></select>
+      <label for="narrationIntensity">Effect intensity</label>
+      <input id="narrationIntensity" type="range" min="0" max="100" value="75" disabled>
+      <output id="narrationIntensityValue">75%</output>
       <button id="narrationSave" class="btn primary" type="button" disabled>SAVE VOICE</button>
       <button id="narrationRefresh" class="btn ghost" type="button">REFRESH</button>
       <p id="narrationStatus" role="status">Loading voice settings…</p>

@@ -283,10 +283,11 @@ $("voiceImportForm").addEventListener("submit",async e=>{
   finally{button.disabled=false;}
 });
 $("testEngine").addEventListener("change",fillTestVoices);
+$("testIntensity").addEventListener("input",()=>val("testIntensityValue",$("testIntensity").value+"%"));
 $("voiceTestForm").addEventListener("submit",async e=>{
   e.preventDefault();if(voiceSubmitting||!testOptions)return;
   voiceSubmitting=true;$("generateVoiceTest").disabled=true;
-  try{renderVoiceTest(await post("voice-test",{engine:$("testEngine").value,voice:$("testVoice").value,text:$("testText").value}));}
+  try{renderVoiceTest(await post("voice-test",{engine:$("testEngine").value,voice:$("testVoice").value,text:$("testText").value,effect:$("testEffect").value,intensity:Number($("testIntensity").value)}));}
   catch(err){val("voiceTestStatus","TEST NOT STARTED / "+err.message);$("generateVoiceTest").disabled=false;}
   finally{voiceSubmitting=false;}
 });

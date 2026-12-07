@@ -116,6 +116,7 @@ public final class WorkerConsoleSelfTest {
             console.start();
             require(call(port,"/api/worker/health","GET","",Map.of()).statusCode()==200,"health works");
             var headers=Map.of("Content-Type","application/json","X-Worker-Request","1");
+            require(call(port,"/api/worker/voice-test","POST",Json.stringify(Map.of("engine","kokoro","voice","af_sarah","text","test","effect","unknown","intensity",75)),headers).statusCode()==400,"invalid effect rejected");
             require(call(port,"/api/worker/voice-test/options","GET","",Map.of()).body().contains("invisible-sun"),"voice catalog");
             require(call(port,"/api/worker/voice-profiles","POST","{}",headers).statusCode()==400,"reference permission required");
             require(call(port,"/api/worker/voice-test","POST",Json.stringify(Map.of("engine","qwen-clone","voice","unknown-123456789abc","text","Test")),headers).statusCode()==400,"missing local profile rejected");
