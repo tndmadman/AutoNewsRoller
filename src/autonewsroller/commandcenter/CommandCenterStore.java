@@ -31,6 +31,24 @@ public final class CommandCenterStore {
         try{return Instant.parse(String.valueOf(worker.get("lastSeen"))).isAfter(Instant.now().minusSeconds(45));}
         catch(Exception ex){return false;}
     }
+    public synchronized List<Map<String,Object>> voiceProfileWorkers(){
+        List<Map<String,Object>> result=new ArrayList<>();
+        for(var worker:workers.values()){
+            boolean online=false;
+            try{online=Instant.parse(String.valueOf(worker.get("lastSeen"))).isAfter(Instant.now().minusSeconds(45));}catch(Exception ignored){}
+            boolean supported=worker.get("capabilities") instanceof List<?> caps&&caps.contains("voice_profiles_v1");
+            List<String> ids=new ArrayList<>();
+            if(supported&&worker.get("voiceProfiles") instanceof List<?> profiles)
+                for(Object id:profiles.stream().limit(32).toList())
+                    if(id instanceof String s&&autonewsroller.tts.VoiceSelection.validProfileId(s))ids.add(s);
+            result.add(Map.of("id",String.valueOf(worker.getOrDefault("id","unknown")),"online",online,
+                "supported",supported,"profiles",ids));
+        }
+        return result;
+    }
+    public synchronized Map<String,Object> narrationSettingsView(){
+        return Map.of("selection",narration.toMap(),"options",narrationOptions(),"profileWorkers",voiceProfileWorkers());
+    }
     public synchronized Map<String,List<String>> narrationOptions(){
         Set<String> ids=new TreeSet<>();
         for(var worker:workers.values())if(worker.get("voiceProfiles") instanceof List<?> profiles)

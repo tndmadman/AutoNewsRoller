@@ -1082,39 +1082,69 @@ function drawRadar(){
 window.addEventListener('resize',drawRadar,{passive:true});
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(drawRadar).observe($("#radarCanvas"));
 const narrationLabels={auto:"Automatic (Kokoro → Qwen)",kokoro:"Kokoro","qwen-custom":"Qwen3 CustomVoice","qwen-design":"Qwen3 VoiceDesign","qwen-clone":"Qwen3 Voice Clone"};
-let narrationOptions={};
+let narrationOptions={},narrationWorkers=[],narrationLoaded=false,narrationBusy=false,narrationRequest=0;
+function syncVoiceSaveButton(){
+  const engine=$("#narrationEngine").value,voice=$("#narrationVoice").value;
+  const available=(narrationOptions[engine]||[]).includes(voice);
+  const liveClone=engine!=="qwen-clone"||narrationWorkers.some(w=>w.online&&w.supported&&w.profiles.includes(voice));
+  $("#narrationSave").disabled=narrationBusy||!available||!liveClone;
+}
 function fillNarrationVoices(selected){
   const el=$("#narrationVoice");el.replaceChildren();
   for(const voice of narrationOptions[$("#narrationEngine").value]||[]){
     const o=document.createElement("option");o.value=voice;o.textContent=voice==="invisible-sun"?"INVISIBLE SUN — cinematic":voice==="auto"?"Automatic voice pool":voice;el.append(o);
   }
+  if(!el.options.length){
+    const o=document.createElement("option");o.value="";o.textContent="No cloned profiles reported by worker";el.append(o);
+  }
   if(selected&&Array.from(el.options).some(o=>o.value===selected))el.value=selected;
+  el.disabled=!el.value;
+  syncVoiceSaveButton();
 }
-function applyNarrationSettings(result){
-  narrationOptions=result.options;const el=$("#narrationEngine");el.replaceChildren();
+function updateProfileSyncStatus(){
+  const nodes=narrationWorkers.filter(w=>w.online);
+  const capable=nodes.filter(w=>w.supported);
+  const ids=new Set(capable.flatMap(w=>w.profiles));
+  let msg=ids.size?ids.size+" cloned voice profile(s) available. "+capable.map(w=>w.id+": "+w.profiles.length).join(" / "):
+    !nodes.length?"No connected worker. Start the GPU worker to sync cloned voices.":
+    !capable.length?"Connected worker does not report voice-profile support. Update and restart the GPU worker.":
+    "Connected worker reports zero cloned voices. On its Voice Test tab, check saved profiles and click SYNC TO CONTROLLER.";
+  $("#voiceProfileSyncStatus").textContent=msg;
+}
+function applyNarrationSettings(result,preserveDraft=false){
+  const currentEngine=$("#narrationEngine").value,currentVoice=$("#narrationVoice").value;
+  const currentEffect=$("#narrationEffect").value,currentIntensity=$("#narrationIntensity").value;
+  narrationOptions=result.options||{};narrationWorkers=Array.isArray(result.profileWorkers)?result.profileWorkers:[];
+  const el=$("#narrationEngine");el.replaceChildren();
   for(const engine of Object.keys(narrationLabels)){
-    if(!narrationOptions[engine]?.length)continue;
+    if(engine!=="qwen-clone"&&!narrationOptions[engine]?.length)continue;
     const o=document.createElement("option");o.value=engine;o.textContent=narrationLabels[engine];el.append(o);
   }
-  el.value=result.selection.engine;fillNarrationVoices(result.selection.voice);
-  $("#narrationEffect").value=result.selection.effect||"none";
-  $("#narrationIntensity").value=String(result.selection.intensity??75);
+  const preserve=preserveDraft&&narrationLoaded;
+  el.value=preserve?currentEngine:result.selection.engine;
+  fillNarrationVoices(preserve?currentVoice:result.selection.voice);
+  $("#narrationEffect").value=preserve?currentEffect:(result.selection.effect||"none");
+  $("#narrationIntensity").value=preserve?currentIntensity:String(result.selection.intensity??75);
   $("#narrationIntensityValue").textContent=$("#narrationIntensity").value+"%";
-  $("#narrationEffect").disabled=false;$("#narrationIntensity").disabled=false;
-  el.disabled=false;$("#narrationVoice").disabled=false;$("#narrationSave").disabled=false;
+  $("#narrationEffect").disabled=false;$("#narrationIntensity").disabled=false;el.disabled=false;
+  narrationLoaded=true;syncVoiceSaveButton();updateProfileSyncStatus();
   $("#narrationStatus").textContent="Saved: "+narrationLabels[result.selection.engine]+" / "+result.selection.voice+" / "+(result.selection.effect||"none")+" "+(result.selection.intensity??75)+"%";
 }
 async function loadNarrationSettings(){
-  try{applyNarrationSettings(await api("/api/settings/narration"));}
-  catch(e){$("#narrationStatus").textContent="Voice settings unavailable: "+e.message;}
+  if(narrationBusy)return;
+  const request=++narrationRequest;
+  try{const result=await api("/api/settings/narration");if(request===narrationRequest&&!narrationBusy)applyNarrationSettings(result,true);}
+  catch(e){if(request===narrationRequest)$("#voiceProfileSyncStatus").textContent="Voice settings unavailable: "+e.message;}
 }
 $("#narrationIntensity").addEventListener("input",()=>{$("#narrationIntensityValue").textContent=$("#narrationIntensity").value+"%"});
 $("#narrationEngine").addEventListener("change",()=>fillNarrationVoices());
+$("#narrationVoice").addEventListener("change",syncVoiceSaveButton);
 $("#narrationRefresh").addEventListener("click",loadNarrationSettings);
 $("#narrationSave").addEventListener("click",async()=>{
-  const button=$("#narrationSave");button.disabled=true;
+  narrationBusy=true;++narrationRequest;syncVoiceSaveButton();
   try{applyNarrationSettings(await api("/api/settings/narration",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({engine:$("#narrationEngine").value,voice:$("#narrationVoice").value,effect:$("#narrationEffect").value,intensity:Number($("#narrationIntensity").value)})}));}
   catch(e){$("#narrationStatus").textContent="Save failed: "+e.message;}
-  finally{button.disabled=false;}
+  finally{narrationBusy=false;syncVoiceSaveButton();}
 });
+setInterval(()=>{if(!document.hidden&&!document.querySelector("#narrationPanel select:focus"))loadNarrationSettings()},5000);
 connectEvents();loadState().catch(()=>{});loadBoard(true);pollControllerSafetyProgress().catch(()=>{});drawRadar();loadNarrationSettings();

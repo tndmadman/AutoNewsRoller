@@ -144,6 +144,8 @@
         <label>REFERENCE TRANSCRIPT <textarea id="profileTranscript" maxlength="3000" rows="3" disabled></textarea></label>
         <label class="tick"><input id="profileAuthorized" type="checkbox" required> I have permission to reproduce this voice.</label>
         <button id="profileSave" type="submit">SAVE REFERENCE PROFILE</button>
+        <button id="profileSync" type="button">SYNC TO CONTROLLER</button>
+        <p id="profileSyncStatus" role="status" aria-live="polite">Sync saved voice profiles while the worker is running or paused.</p>
         <p id="profileImportStatus" role="status" aria-live="polite">Saved profiles appear in the voice selector. Use only authorized voices; disclose synthetic narration.</p>
       </form>
       <form class="panel form" id="voiceTestForm">

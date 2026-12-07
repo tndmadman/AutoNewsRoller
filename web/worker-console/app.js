@@ -277,9 +277,18 @@ $("voiceImportForm").addEventListener("submit",async e=>{
     const result=await post("voice-profiles",{name:$("profileName").value,format,audio:btoa(binary),
       xvectorOnly:$("profileXvector").checked,transcript:$("profileTranscript").value,authorized:$("profileAuthorized").checked});
     await loadVoiceTestOptions(true,result.id);
-    val("profileImportStatus","SAVED / "+result.id+" — generate a sample below. Refresh controller voice settings after the worker heartbeat.");
+    val("profileImportStatus","SAVED / "+result.id+" — generate a sample below.");
+    val("profileSyncStatus",result.syncRequested?"Profile sync requested. Controller updates automatically after heartbeat.":"Start the worker and click SYNC TO CONTROLLER to advertise this profile.");
     $("voiceImportForm").reset();$("profileTranscript").disabled=true;$("profileTranscript").required=false;
   }catch(err){val("profileImportStatus","IMPORT FAILED / "+err.message);}
+  finally{button.disabled=false;}
+});
+$("profileSync").addEventListener("click",async()=>{
+  const button=$("profileSync");button.disabled=true;
+  try{
+    const result=await post("voice-profiles/sync",{});
+    val("profileSyncStatus","Sync requested / "+result.profiles.length+" local profiles. Check the controller's profile status after heartbeat.");
+  }catch(err){val("profileSyncStatus","SYNC NOT STARTED / "+err.message);}
   finally{button.disabled=false;}
 });
 $("testEngine").addEventListener("change",fillTestVoices);

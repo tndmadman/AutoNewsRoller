@@ -388,10 +388,19 @@ public final class WorkerWebConsole implements AutoCloseable {
                 try{payload=Json.object(Json.parse(new String(body,StandardCharsets.UTF_8)));}
                 catch(Exception ex){json(x,400,Map.of("error","Invalid JSON"));return;}
                 switch(path){
+                    case "/api/worker/voice-profiles/sync"->{
+                        RemoteWorker current=worker;
+                        if(current==null||!current.requestVoiceProfileSync()){
+                            json(x,409,Map.of("error","Start the worker to advertise local voice profiles to the controller"));break;
+                        }
+                        json(x,202,Map.of("accepted",true,"profiles",voiceProfiles().ids()));
+                    }
                     case "/api/worker/voice-profiles"->{
                         try{
                             String id=voiceProfiles().save(payload);
-                            json(x,201,Map.of("id",id,"options",VoiceSelection.options(voiceProfiles().ids())));
+                            RemoteWorker current=worker;
+                            boolean syncRequested=current!=null&&current.requestVoiceProfileSync();
+                            json(x,201,Map.of("id",id,"options",VoiceSelection.options(voiceProfiles().ids()),"syncRequested",syncRequested));
                         }catch(IllegalArgumentException ex){json(x,400,Map.of("error",safe(ex.getMessage())));}
                         catch(IllegalStateException ex){json(x,409,Map.of("error",safe(ex.getMessage())));}
                         catch(Exception ex){json(x,500,Map.of("error","Could not save reference: "+safe(ex.getMessage())));}

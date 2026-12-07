@@ -374,7 +374,7 @@ public final class NewsPipeline {
         Path narrationMetadata=wav.resolveSibling("narration.wav.json");
         Path timingSidecar=wav.resolveSibling("narration.timing.tsv");
         String narrationFingerprint=Hashing.sha256(scriptFingerprint+"|"+
-                Json.stringify(script.toMap())+"|"+VoiceEffects.fingerprint(cfg)+"|"+cfg.get("narrationEngine","auto")+"|"+cfg.get("narrationVoice","auto")+"|"+cfg.get("ttsPrimary","kokoro")+
+                Json.stringify(script.toMap())+"|"+cfg.get("narrationEngine","auto")+"|"+cfg.get("narrationVoice","auto")+"|"+cfg.get("ttsPrimary","kokoro")+
                 "|"+cfg.get("ttsFallback","qwen3")+"|"+cfg.getDouble("kokoroSpeed",0.92)+
                 "|"+cfg.get("kokoroVoices","")+"|"+cfg.get("qwenVoices",""));
         NarrationResult nr=null;
@@ -398,7 +398,7 @@ public final class NewsPipeline {
                 }catch(Exception invalid){nr=null;}
             }
         }
-        if(nr==null)nr=VoiceEffects.apply(root,cfg,narrate(c,script,wav,worker,slot));
+        if(nr==null)nr=narrate(c,script,wav,worker,slot);
         double narrationSeconds=audioDuration(nr.wav());
         // Standard videos retain their established floor. Narrative reviews must
         // actually meet the requested minimum in measured TTS audio, not just
@@ -426,10 +426,10 @@ public final class NewsPipeline {
             checkpoint.accept("SCRIPT",scriptFingerprint,Map.of("script",scriptPath),
                     Map.of("words",Text.words(script.narration()),"durationRepaired",true));
             narrationFingerprint=Hashing.sha256(scriptFingerprint+"|"+
-                    Json.stringify(script.toMap())+"|"+VoiceEffects.fingerprint(cfg)+"|"+cfg.get("narrationEngine","auto")+"|"+cfg.get("narrationVoice","auto")+"|"+cfg.get("ttsPrimary","kokoro")+
+                    Json.stringify(script.toMap())+"|"+cfg.get("narrationEngine","auto")+"|"+cfg.get("narrationVoice","auto")+"|"+cfg.get("ttsPrimary","kokoro")+
                     "|"+cfg.get("ttsFallback","qwen3")+"|"+cfg.getDouble("kokoroSpeed",0.92)+
                     "|"+cfg.get("kokoroVoices","")+"|"+cfg.get("qwenVoices",""));
-            nr=VoiceEffects.apply(root,cfg,narrate(c,script,wav,worker,slot));
+            nr=narrate(c,script,wav,worker,slot);
             narrationReused=false;
             narrationSeconds=audioDuration(nr.wav());
             logs.worker(worker,String.format(Locale.ROOT,"slot=%d repaired narration duration=%.2fs words=%d",slot,narrationSeconds,Text.words(script.narration())));

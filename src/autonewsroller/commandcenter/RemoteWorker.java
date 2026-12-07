@@ -364,6 +364,12 @@ public final class RemoteWorker {
                 throw new IllegalStateException("WORKER_LEASE_EXPIRED: controller rejected progress",e);
         }
     }
+    /** Send the existing authenticated heartbeat immediately, serialized with scheduled heartbeats. */
+    public boolean requestVoiceProfileSync(){
+        if(!launched.get()||!running||heartbeat.isShutdown())return false;
+        try{heartbeat.execute(this::heartbeatSafe);return true;}
+        catch(RejectedExecutionException ignored){return false;}
+    }
     private void heartbeatSafe(){
         try{
             Map<String,Object> m=new LinkedHashMap<>();

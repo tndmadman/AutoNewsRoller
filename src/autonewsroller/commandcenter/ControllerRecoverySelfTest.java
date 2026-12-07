@@ -52,7 +52,23 @@ public final class ControllerRecoverySelfTest {
         return ((List<?>)store.snapshot().get("videos")).size();
     }
     public static void main(String[] args)throws Exception{System.out.println("Passed: "+run());}
+    private static void voiceProfileCatalogTest()throws Exception{
+        Path dir=Files.createTempDirectory("anr-voice-catalog-");
+        CommandCenterStore catalog=store(dir.resolve("state.json"),dir);
+        String id="test-voice-123456789abc";
+        if(!catalog.narrationOptions().get("qwen-clone").isEmpty())throw new AssertionError("Initial clone catalog");
+        catalog.heartbeat("old-worker",Map.of("capabilities",List.of("narration_selection_v1")));
+        catalog.heartbeat("new-worker",Map.of("capabilities",List.of("voice_profiles_v1","narration_selection_v1"),"voiceProfiles",List.of(id,"../invalid")));
+        if(!catalog.narrationOptions().get("qwen-clone").equals(List.of(id)))throw new AssertionError("Heartbeat clone catalog");
+        if(catalog.voiceProfileWorkers().size()!=2)throw new AssertionError("Worker catalog diagnostics");
+        catalog.setNarrationSetting(Map.of("engine","qwen-clone","voice",id,"effect","masked","intensity",75));
+        if(!id.equals(catalog.narrationSetting().get("voice")))throw new AssertionError("Save clone selection");
+        catalog.heartbeat("new-worker",Map.of("capabilities",List.of("voice_profiles_v1"),"voiceProfiles",List.of()));
+        try{catalog.setNarrationSetting(Map.of("engine","qwen-clone","voice",id));throw new AssertionError("Unavailable clone accepted");}
+        catch(IllegalArgumentException expected){}
+    }
     public static int run()throws Exception{
+        voiceProfileCatalogTest();
         passed=0;
         Path dir=Files.createTempDirectory("anr-recovery-fixture-");
         Path state=dir.resolve("state.json");

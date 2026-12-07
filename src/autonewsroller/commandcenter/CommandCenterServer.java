@@ -298,13 +298,13 @@ public final class CommandCenterServer {
     private void narrationSetting(HttpExchange x)throws IOException{
         if(!api(x))return;
         if("GET".equalsIgnoreCase(x.getRequestMethod())){
-            json(x,200,Map.of("selection",store.narrationSetting(),"options",store.narrationOptions()));return;
+            json(x,200,store.narrationSettingsView());return;
         }
         if(!"POST".equalsIgnoreCase(x.getRequestMethod())){method(x);return;}
         if(token.isBlank()&&!localSafetySettingRequest(x)){json(x,403,Map.of("error","Use localhost or existing controller authentication"));return;}
         String ct=x.getRequestHeaders().getFirst("Content-Type");
         if(ct==null||!"application/json".equalsIgnoreCase(ct.split(";",2)[0].trim())){json(x,415,Map.of("error","application/json required"));return;}
-        try{json(x,200,Map.of("selection",store.setNarrationSetting(bodyObject(x)),"options",store.narrationOptions()));}
+        try{store.setNarrationSetting(bodyObject(x));json(x,200,store.narrationSettingsView());}
         catch(IllegalArgumentException e){json(x,400,Map.of("error",safe(e.getMessage())));}
         catch(UncheckedIOException e){json(x,500,Map.of("error","Unable to save narration setting"));}
     }
