@@ -1081,4 +1081,35 @@ function drawRadar(){
 }
 window.addEventListener('resize',drawRadar,{passive:true});
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(drawRadar).observe($("#radarCanvas"));
-connectEvents();loadState().catch(()=>{});loadBoard(true);pollControllerSafetyProgress().catch(()=>{});drawRadar();
+const narrationLabels={auto:"Automatic (Kokoro → Qwen)",kokoro:"Kokoro","qwen-custom":"Qwen3 CustomVoice","qwen-design":"Qwen3 VoiceDesign"};
+let narrationOptions={};
+function fillNarrationVoices(selected){
+  const el=$("#narrationVoice");el.replaceChildren();
+  for(const voice of narrationOptions[$("#narrationEngine").value]||[]){
+    const o=document.createElement("option");o.value=voice;o.textContent=voice==="invisible-sun"?"INVISIBLE SUN — cinematic":voice==="auto"?"Automatic voice pool":voice;el.append(o);
+  }
+  if(selected&&Array.from(el.options).some(o=>o.value===selected))el.value=selected;
+}
+function applyNarrationSettings(result){
+  narrationOptions=result.options;const el=$("#narrationEngine");el.replaceChildren();
+  for(const engine of Object.keys(narrationLabels)){
+    if(!narrationOptions[engine])continue;
+    const o=document.createElement("option");o.value=engine;o.textContent=narrationLabels[engine];el.append(o);
+  }
+  el.value=result.selection.engine;fillNarrationVoices(result.selection.voice);
+  el.disabled=false;$("#narrationVoice").disabled=false;$("#narrationSave").disabled=false;
+  $("#narrationStatus").textContent="Saved: "+narrationLabels[result.selection.engine]+" / "+result.selection.voice;
+}
+async function loadNarrationSettings(){
+  try{applyNarrationSettings(await api("/api/settings/narration"));}
+  catch(e){$("#narrationStatus").textContent="Voice settings unavailable: "+e.message;}
+}
+$("#narrationEngine").addEventListener("change",()=>fillNarrationVoices());
+$("#narrationRefresh").addEventListener("click",loadNarrationSettings);
+$("#narrationSave").addEventListener("click",async()=>{
+  const button=$("#narrationSave");button.disabled=true;
+  try{applyNarrationSettings(await api("/api/settings/narration",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({engine:$("#narrationEngine").value,voice:$("#narrationVoice").value})}));}
+  catch(e){$("#narrationStatus").textContent="Save failed: "+e.message;}
+  finally{button.disabled=false;}
+});
+connectEvents();loadState().catch(()=>{});loadBoard(true);pollControllerSafetyProgress().catch(()=>{});drawRadar();loadNarrationSettings();

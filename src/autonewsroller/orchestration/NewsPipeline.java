@@ -374,7 +374,7 @@ public final class NewsPipeline {
         Path narrationMetadata=wav.resolveSibling("narration.wav.json");
         Path timingSidecar=wav.resolveSibling("narration.timing.tsv");
         String narrationFingerprint=Hashing.sha256(scriptFingerprint+"|"+
-                Json.stringify(script.toMap())+"|"+cfg.get("ttsPrimary","kokoro")+
+                Json.stringify(script.toMap())+"|"+cfg.get("narrationEngine","auto")+"|"+cfg.get("narrationVoice","auto")+"|"+cfg.get("ttsPrimary","kokoro")+
                 "|"+cfg.get("ttsFallback","qwen3")+"|"+cfg.getDouble("kokoroSpeed",0.92)+
                 "|"+cfg.get("kokoroVoices","")+"|"+cfg.get("qwenVoices",""));
         NarrationResult nr=null;
@@ -426,7 +426,7 @@ public final class NewsPipeline {
             checkpoint.accept("SCRIPT",scriptFingerprint,Map.of("script",scriptPath),
                     Map.of("words",Text.words(script.narration()),"durationRepaired",true));
             narrationFingerprint=Hashing.sha256(scriptFingerprint+"|"+
-                    Json.stringify(script.toMap())+"|"+cfg.get("ttsPrimary","kokoro")+
+                    Json.stringify(script.toMap())+"|"+cfg.get("narrationEngine","auto")+"|"+cfg.get("narrationVoice","auto")+"|"+cfg.get("ttsPrimary","kokoro")+
                     "|"+cfg.get("ttsFallback","qwen3")+"|"+cfg.getDouble("kokoroSpeed",0.92)+
                     "|"+cfg.get("kokoroVoices","")+"|"+cfg.get("qwenVoices",""));
             nr=narrate(c,script,wav,worker,slot);
@@ -1123,6 +1123,18 @@ public final class NewsPipeline {
         // Never reuse a stale Kokoro timing sidecar with a Qwen3 WAV.
         Files.deleteIfExists(wav.resolveSibling(wav.getFileName().toString().replaceFirst("\\.wav$",".timing.tsv")));
 
+        VoiceSelection selected=new VoiceSelection(cfg.get("narrationEngine","auto"),cfg.get("narrationVoice","auto"));
+        if(!"auto".equals(selected.engine())){
+            Files.deleteIfExists(wav);
+            NarrationEngine engine="kokoro".equals(selected.engine())
+                ?new KokoroNarrator(root,cfg.getDouble("kokoroSpeed",0.92))
+                :new QwenNarrator(root,cfg.get("qwenUrl","http://127.0.0.1:8765"),selected.engine());
+            events.emit(worker,slot,PipelineStage.TTS,"Selected narration: "+selected.engine()+" / "+selected.voice());
+            NarrationResult result=engine.narrate(script.narration(),selected.voice(),wav);
+            String used=("kokoro".equals(selected.engine())?"KOKORO USED":"QWEN3 SELECTED USED")+" voice="+selected.voice();
+            events.emit(worker,slot,PipelineStage.TTS,used);logs.worker(worker,"slot="+slot+" "+used);
+            return result;
+        }
         List<String>configuredKokoro=cfg.csv("kokoroVoices","af_sarah,am_michael");
         List<String>kv=allowedKokoroVoices(configuredKokoro);
         if(kv.size()!=configuredKokoro.size()){

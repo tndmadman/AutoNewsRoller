@@ -59,6 +59,18 @@
       <p class="signalCaption">The toggle controls all automatic content detector scans for new jobs. Unscanned completed videos are not export approved. Older videos are NOT_SCANNED until audited. An approval expires if video bytes change. Creator-side TikTok AIGC labeling remains a required manual publishing step.</p>
     </section>
 
+    <section class="panel" id="narrationPanel">
+      <div class="panelTitle"><span>NARRATION / VOICE GENERATOR</span><small>NEW VIDEO CLAIMS</small></div>
+      <label for="narrationEngine">Generator</label>
+      <select id="narrationEngine" disabled></select>
+      <label for="narrationVoice">Voice</label>
+      <select id="narrationVoice" disabled></select>
+      <button id="narrationSave" class="btn primary" type="button" disabled>SAVE VOICE</button>
+      <button id="narrationRefresh" class="btn ghost" type="button">REFRESH</button>
+      <p id="narrationStatus" role="status">Loading voice settings…</p>
+      <p class="signalCaption">Auto retains Kokoro with Qwen fallback. Explicit choices do not silently fall back. Qwen VoiceDesign uses a locally generated original INVISIBLE SUN voice.</p>
+    </section>
+
     <section class="panel workersPanel">
       <div class="panelTitle"><span>WORKER RACK / CH-02</span><small>CPU / RAM / GPU / VRAM / JOB TELEMETRY</small></div>
       <div id="workers" class="workerGrid emptyState">No workers connected.</div>

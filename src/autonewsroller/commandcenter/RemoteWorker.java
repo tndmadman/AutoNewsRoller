@@ -204,7 +204,9 @@ public final class RemoteWorker {
                 if(workspaceLock==null)throw new IllegalStateException("WORKSPACE_BUSY: Another worker owns this production epoch");
                 try(workspaceLock){
             final String claimId=currentClaimId;
-            NewsPipeline pipeline=new NewsPipeline(root,cfg,batch,e->progressSafe(jobId,claimId,e));
+            NewsConfig jobConfig=settings.get("narration") instanceof Map<?,?>
+                    ?autonewsroller.tts.VoiceSelection.from(Json.object(settings.get("narration"))).apply(cfg):cfg;
+            NewsPipeline pipeline=new NewsPipeline(root,jobConfig,batch,e->progressSafe(jobId,claimId,e));
             PoliticalVisualData political=job.get("politicalVisualData") instanceof Map<?,?>?PoliticalVisualData.fromMap(Json.object(job.get("politicalVisualData"))):null;
             Map<String,Object>framingAnalysis=job.get("framingAnalysis") instanceof Map<?,?>?Json.object(job.get("framingAnalysis")):Map.of();
             Path output=localDraft
@@ -337,6 +339,7 @@ public final class RemoteWorker {
         if(telemetry!=null)telemetry.progress(stage,detail);
         if(detail.startsWith("ENCODER ACTUAL="))actualEncoder=detail.substring("ENCODER ACTUAL=".length());
         if(detail.startsWith("KOKORO USED")){actualTts="Kokoro";actualVoice=extract(detail,"voice=");}
+        if(detail.startsWith("QWEN3 SELECTED USED")){actualTts="Qwen3";actualVoice=extract(detail,"voice=");}
         if(detail.startsWith("QWEN3 FALLBACK USED")){actualTts="Qwen3 fallback";actualVoice=extract(detail,"voice=");}
         if(detail.startsWith("COMFYUI "))comfyActivity=detail;
         event("progress",Map.of("stage",stage,"detail",detail,"timestamp",update.timestamp().toString()));
@@ -357,7 +360,7 @@ public final class RemoteWorker {
             if(cfg.getBool("politicalExposureEnabled",true))capabilities.add("framing_exposure_v1");
             if(cfg.getBool("memePipelineEnabled",true))capabilities.add("meme_ragebait_v1");
             if(cfg.getBool("memeWorthinessEnabled",true))capabilities.add("meme_analysis_v1");
-            capabilities.add("local_draft_v1");capabilities.add("image_safety_setting_v1");capabilities.add("automatic_safety_setting_v2");
+            capabilities.add("narration_selection_v1");capabilities.add("local_draft_v1");capabilities.add("image_safety_setting_v1");capabilities.add("automatic_safety_setting_v2");
             m.put("capabilities",capabilities);m.put("contentSafetyScanningEnabled",controllerSafetyScanningEnabled);
             m.put("metrics",metrics.get());m.put("timestamp",Instant.now().toString());
             Map<String,Object>response=post("/api/workers/heartbeat",m);

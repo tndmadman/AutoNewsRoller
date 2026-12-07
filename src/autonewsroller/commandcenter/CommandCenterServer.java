@@ -76,6 +76,7 @@ public final class CommandCenterServer {
         server.createContext("/api/events",this::events);
         server.createContext("/api/scan",this::scanNow);
         server.createContext("/api/settings/auto-video",this::autoVideoSetting);
+        server.createContext("/api/settings/narration",this::narrationSetting);
         server.createContext("/api/settings/content-safety",this::contentSafetySetting);
         server.createContext("/api/settings/image-safety",this::contentSafetySetting);
         server.createContext("/api/settings/automatic-safety",this::contentSafetySetting);
@@ -292,6 +293,20 @@ public final class CommandCenterServer {
         if(!api(x))return;if(!"POST".equalsIgnoreCase(x.getRequestMethod())){method(x);return;}
         if(scanInFlight.get()){json(x,202,Map.of("ok",true,"status","already-scanning"));return;}
         scheduler.submit(this::scanSafe);json(x,202,Map.of("ok",true,"status","scan-started"));
+    }
+
+    private void narrationSetting(HttpExchange x)throws IOException{
+        if(!api(x))return;
+        if("GET".equalsIgnoreCase(x.getRequestMethod())){
+            json(x,200,Map.of("selection",store.narrationSetting(),"options",autonewsroller.tts.VoiceSelection.options()));return;
+        }
+        if(!"POST".equalsIgnoreCase(x.getRequestMethod())){method(x);return;}
+        if(token.isBlank()&&!localSafetySettingRequest(x)){json(x,403,Map.of("error","Use localhost or existing controller authentication"));return;}
+        String ct=x.getRequestHeaders().getFirst("Content-Type");
+        if(ct==null||!"application/json".equalsIgnoreCase(ct.split(";",2)[0].trim())){json(x,415,Map.of("error","application/json required"));return;}
+        try{json(x,200,Map.of("selection",store.setNarrationSetting(bodyObject(x)),"options",autonewsroller.tts.VoiceSelection.options()));}
+        catch(IllegalArgumentException e){json(x,400,Map.of("error",safe(e.getMessage())));}
+        catch(UncheckedIOException e){json(x,500,Map.of("error","Unable to save narration setting"));}
     }
 
     private void contentSafetySetting(HttpExchange x)throws IOException{

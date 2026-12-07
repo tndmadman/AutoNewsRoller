@@ -29,6 +29,7 @@ public final class NewsConfig {
         return c;
     }
     public String get(String k,String def){return p.getProperty(k,def).trim();}
+    public NewsConfig copy(){NewsConfig c=new NewsConfig();c.p.putAll(p);c.ranking.putAll(ranking);return c;}
     public void set(String k,String value){if(value==null)p.remove(k);else p.setProperty(k,value);}
     public int getInt(String k,int def){try{return Integer.parseInt(get(k,String.valueOf(def)));}catch(Exception e){return def;}}
     public double getDouble(String k,double def){try{return Double.parseDouble(get(k,String.valueOf(def)));}catch(Exception e){return def;}}

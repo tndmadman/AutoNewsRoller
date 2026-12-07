@@ -23,6 +23,15 @@ public final class CommandCenterStore {
     private final Path statePath;
     private final BiasRegistry bias;
     private boolean autoQueue;
+    private autonewsroller.tts.VoiceSelection narration=new autonewsroller.tts.VoiceSelection("auto","auto");
+    public synchronized Map<String,Object> narrationSetting(){return narration.toMap();}
+    public synchronized Map<String,Object> setNarrationSetting(Map<String,Object> body){
+        if(!body.containsKey("engine")||!body.containsKey("voice"))throw new IllegalArgumentException("engine and voice required");
+        var next=autonewsroller.tts.VoiceSelection.from(body);
+        var previous=narration;narration=next;
+        try{persistRequired();}catch(java.io.UncheckedIOException failure){narration=previous;throw failure;}
+        return narration.toMap();
+    }
     // One mutable automatic detector setting. Legacy claim routing is immutable.
     private boolean automaticSafetyScanningEnabled=true;
     private final List<Map<String,Object>> safetySettingAudit=new ArrayList<>();
@@ -477,7 +486,7 @@ public final class CommandCenterStore {
             renewLease(m);
             persistRequired();emit("story",publicStory(m));
             Map<String,Object>job=new LinkedHashMap<>();
-            job.put("jobType","VIDEO");job.put("productionMode",ProductionMode.fromPersisted(m.get("productionMode")).name());job.put("jobId",m.get("id"));job.put("candidate",m.get("candidate"));Map<String,Object>claimSettings=new LinkedHashMap<>(settings);claimSettings.put("contentSafetyScanningEnabled",true);claimSettings.put("imageSafetyScanningEnabled",automaticSafetyScanningEnabled);claimSettings.put("automaticSafetyScanningEnabled",automaticSafetyScanningEnabled);job.put("settings",claimSettings);job.put("topic",m.get("topic"));job.put("leaseSeconds",leaseSeconds);
+            job.put("jobType","VIDEO");job.put("productionMode",ProductionMode.fromPersisted(m.get("productionMode")).name());job.put("jobId",m.get("id"));job.put("candidate",m.get("candidate"));Map<String,Object>claimSettings=new LinkedHashMap<>(settings);claimSettings.put("contentSafetyScanningEnabled",true);claimSettings.put("imageSafetyScanningEnabled",automaticSafetyScanningEnabled);claimSettings.put("automaticSafetyScanningEnabled",automaticSafetyScanningEnabled);claimSettings.put("narration",narration.toMap());job.put("settings",claimSettings);job.put("topic",m.get("topic"));job.put("leaseSeconds",leaseSeconds);
             job.put("claimId",m.get("claimId"));job.put("productionEpoch",m.get("productionEpoch"));job.put("attemptNumber",claimCount);job.put("manualVerificationOverride",Boolean.TRUE.equals(m.get("manualVerificationOverride")));job.put("softVerificationOverride",Boolean.TRUE.equals(m.get("softVerificationOverride")));job.put("worthy",Boolean.TRUE.equals(m.get("worthy")));
             Map<String,Object>sourceMix=m.get("sourceMix") instanceof Map<?,?>?Json.object(m.get("sourceMix")):Map.of();
             Map<String,Object>framing=m.get("framingAnalysis") instanceof Map<?,?>?Json.object(m.get("framingAnalysis")):Map.of();
@@ -528,6 +537,7 @@ public final class CommandCenterStore {
         String detail=state.detail()==null?"":state.detail();
         m.put("stage",state.stage().name());m.put("detail",detail);m.put("progress",Math.max(number(m.get("progress")),stageProgress(state.stage().name())));m.put("updatedAt",Instant.now().toString());renewLease(m);
         if(detail.startsWith("KOKORO USED")){m.put("ttsEngine","Kokoro");m.put("ttsVoice",valueAfter(detail,"voice="));}
+        else if(detail.startsWith("QWEN3 SELECTED USED")){m.put("ttsEngine","Qwen3");m.put("ttsVoice",valueAfter(detail,"voice="));}
         else if(detail.startsWith("QWEN3 FALLBACK USED")){m.put("ttsEngine","Qwen3 fallback");m.put("ttsVoice",valueAfter(detail,"voice="));}
         else if(detail.startsWith("KOKORO FAILED"))m.put("kokoroFailure",detail);
         if(detail.startsWith("COMFYUI USED")){m.put("visualMode","ComfyUI + procedural cards");m.put("comfyCheckpoint",valueAfter(detail,"checkpoint="," image="));}
@@ -1861,6 +1871,12 @@ public final class CommandCenterStore {
     private static double number(Object x){return x instanceof Number n?n.doubleValue():0;}
     private static int integer(Object x){return x instanceof Number n?n.intValue():0;}
     private boolean claimEligible(Map<String,Object>m,String workerId){
+        if(!"auto".equals(narration.engine())){
+            Map<String,Object> voiceWorker=workers.get(workerId);
+            if(voiceWorker==null||!(voiceWorker.get("capabilities") instanceof List<?> voiceCapabilities)||!voiceCapabilities.contains("narration_selection_v1")){
+                m.put("stage","WAITING_FOR_COMPATIBLE_WORKER");m.put("detail","Update worker for narration selection");return false;
+            }
+        }
         if(!automaticSafetyScanningEnabled){
             Map<String,Object> worker=workers.get(workerId);
             if(worker==null||!(worker.get("capabilities") instanceof List<?> capabilities)||!capabilities.contains("automatic_safety_setting_v2")){
@@ -2175,6 +2191,10 @@ public final class CommandCenterStore {
             Map<String,Object>root=Json.object(Json.read(statePath));copyMap(root.get("stories"),stories);copyMap(root.get("feeds"),feeds);copyMap(root.get("videos"),videos);
             if(root.get("operations") instanceof Map<?,?>op)for(var entry:op.entrySet())processedOperations.put(String.valueOf(entry.getKey()),String.valueOf(entry.getValue()));
             if(root.get("autoQueue") instanceof Boolean b)autoQueue=b;
+            if(root.get("narration") instanceof Map<?,?>){
+                try{narration=autonewsroller.tts.VoiceSelection.from(Json.object(root.get("narration")));}
+                catch(IllegalArgumentException bad){System.err.println("Ignoring invalid stored narration selection: "+bad.getMessage());}
+            }
             if(root.get("safetySettingAudit") instanceof List<?> audit)
                 for(Object entry:audit)if(entry instanceof Map<?,?>)safetySettingAudit.add(new LinkedHashMap<>(Json.object(entry)));
             Object scan=root.get("lastScan");if(scan instanceof Map<?,?>)lastScan=new LinkedHashMap<>(Json.object(scan));
@@ -2271,7 +2291,7 @@ public final class CommandCenterStore {
     private Map<String,Object>persistenceState(){
         Map<String,Object>root=new LinkedHashMap<>();
         root.put("stories",stories);root.put("feeds",feeds);root.put("videos",videos);
-        root.put("lastScan",lastScan);root.put("autoQueue",autoQueue);root.put("operations",processedOperations);
+        root.put("narration",narration.toMap());root.put("lastScan",lastScan);root.put("autoQueue",autoQueue);root.put("operations",processedOperations);
         root.put("automaticSafetyScanningEnabled",automaticSafetyScanningEnabled);root.put("contentSafetyScanningEnabled",true);root.put("imageSafetyScanningEnabled",automaticSafetyScanningEnabled);root.put("safetySettingAudit",safetySettingAudit);
         return root;
     }
