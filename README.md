@@ -13,6 +13,7 @@ The detailed project knowledge is maintained under docs/:
 - [Architecture and data flow](docs/ARCHITECTURE_AND_DATA_FLOW.md)
 - [Configuration reference](docs/CONFIGURATION_REFERENCE.md)
 - [Windows operations](docs/WINDOWS_OPERATIONS.md)
+- [Production failure recovery (draft repair branch)](docs/PRODUCTION_FAILURE_RECOVERY.md)
 - [Command Center](docs/COMMAND_CENTER.md)
 - [Political framing exposure experiment](docs/POLITICAL_FRAMING_EXPOSURE.md)
 - [News sources, polling, bot behavior, and content use](docs/NEWS_SOURCES_AND_CONTENT_USE.md)
@@ -242,3 +243,7 @@ The Command Center now supports an independently queued **MAKE MEME / RAGEBAIT**
 powered by local Ollama, Kokoro/Qwen, ComfyUI and FFmpeg, without changing the original
 news and narrative-review pairing. Updated workers must advertise `meme_ragebait_v1`.
 See [meme pipeline architecture, safety and setup](docs/MEME_RAGEBAIT_PIPELINE.md).
+
+## Social posting metadata
+
+Open **SOCIAL POSTING METADATA** on a completed video or archive entry. Copy the attributed title, selected description, full description or source bibliography. Regenerate metadata for that exact archived version without rendering or changing upload status. See [Social posting metadata](docs/SOCIAL_POST_METADATA.md).

@@ -236,6 +236,26 @@ test("any one-source story can request framing exposure without publisher compar
   }finally{await f.stop();}
 });
 
+test("completed standard video exposes optional narrative review action",async({page})=>{
+  const f=fixture(),url=await f.start();
+  try{
+    f.state.stories=[{...f.story,boardEntryId:"story-1::STANDARD",
+      sourceStoryId:"story-1",entryMode:"STANDARD",productionMode:"STANDARD",
+      status:"COMPLETE",stage:"COMPLETE",progress:100,entryHasVideo:true,
+      entryMayRemake:true,videoFilename:"original.mp4",currentVideoVersionId:"story-1#v1"}];
+    await page.goto(url);
+    const card=page.locator("#stories .storyCard").first();
+    const action=card.locator('[data-command="MAKE_FRAMING_EXPOSURE"]');
+    await expect(action).toBeVisible();
+    await expect(action).toContainText("EXPOSE POLITICAL FRAMING");
+    await expect(card.locator('[data-command="REMAKE"]')).toBeVisible();
+    page.on("dialog",dialog=>dialog.accept());
+    await action.click();
+    await expect.poll(()=>f.posts.filter(p=>p.body.action==="MAKE_FRAMING_EXPOSURE").length).toBe(1);
+    expect(f.posts.filter(p=>p.body.action==="REMAKE")).toHaveLength(0);
+  }finally{await f.stop();}
+});
+
 test("paired normal and narrative review display as separate keyed board rows with independent version actions",async({page})=>{
   const f=fixture(),url=await f.start();
   try{
@@ -283,6 +303,8 @@ test("paired normal and narrative review display as separate keyed board rows wi
     await reviewRow.locator('[data-command="UPLOAD"]').click();
     await expect.poll(()=>f.posts.filter(p=>p.path.endsWith("/upload-status")
       &&p.body.versionId==="story-1#v2"&&p.body.uploaded).length).toBe(1);
+    expect(f.posts.filter(p=>p.path.endsWith("/upload-status")&&p.body.uploaded)
+      .every(p=>p.body.aigcLabelConfirmed===true)).toBe(true);
     await reviewRow.locator('[data-command="SCRAP"]').click();
     await expect.poll(()=>f.posts.filter(p=>p.path.endsWith("/scrap-status")
       &&p.body.versionId==="story-1#v2"&&p.body.scrapped).length).toBe(1);
@@ -893,4 +915,49 @@ test("terminal meme script failure is explicit and historical error does not mas
     await expect(card.locator(".liveDetail")).toContainText("retry 1/3 queued");
     await expect(card.locator(".liveDetail")).not.toContainText("Invalid continuation beats");
   }finally{await f.stop();}
+});
+
+test("safety audit rows never collide with interactive posting ledger rows",async({page})=>{
+  const f=fixture(),url=await f.start();
+  try{
+    await page.goto(url);
+    await expect(page.locator("#videos .videoRow")).toHaveCount(1);
+    await expect(page.locator("#safetyRecent .safetyAuditRow")).toHaveCount(1);
+    await expect(page.locator("#safetyRecent .videoRow")).toHaveCount(0);
+    await expect(page.locator(".videoRow")).toHaveCount(1);
+  }finally{await f.stop();}
+});
+
+test("loaded posting metadata and selected format survive polling; new versions reset",async({page})=>{
+  const f=fixture(),url=await f.start();
+  let reads=0;
+  try{
+    await page.route("**/api/social-posting?*",async route=>{
+      reads++;
+      await route.fulfill({json:{citationStatus:"COMPLETE",postingMetadataReady:true,title:"Example | Publisher",compactDescription:"Summary\n\nSources:\nPublisher",fullDescription:"Summary\n\nSources:\nPublisher\nhttps://example.org/news",citationText:"Publisher",citations:[{publisher:"Publisher",articleTitle:"News",url:"https://example.org/news"}],warnings:[],citationFormat:"compact",descriptionLimit:2200}});
+    });
+    await page.goto(url);
+    const panel=page.locator("#videos [data-social-version]").first();
+    await panel.locator("summary").first().click();
+    await expect(panel.locator('[data-social-field="title"]')).toHaveValue("Example | Publisher");
+    await panel.locator("[data-social-format]").selectOption("full");
+    await panel.locator("[data-social-action=title]").focus();
+    const initialReads=reads,before=f.getCount;
+    // Wait for actual dashboard polling; do not rely on interaction protection.
+    await expect.poll(()=>f.getCount,{timeout:15000}).toBeGreaterThan(before+1);
+    await expect(panel.locator("[data-social-format]")).toHaveValue("full");
+    await expect(panel.locator('[data-social-field="description"]')).toHaveValue("Summary\n\nSources:\nPublisher\nhttps://example.org/news");
+    await expect(panel).toHaveJSProperty("open",true);
+    expect(reads).toBe(initialReads);
+    // Same-tag version changes must replace the old metadata subtree.
+    const reset=await page.evaluate(()=>{
+      const root=document.createElement("div");
+      root.innerHTML=socialPostingPanel("old-version");
+      const old=root.firstElementChild;old._posting={title:"old title"};old.open=true;
+      const next=document.createElement("div");next.innerHTML=socialPostingPanel("new-version");
+      patchNode(old,next.firstElementChild);
+      return {version:root.firstElementChild.dataset.socialVersion,loaded:!!root.firstElementChild._posting,open:root.firstElementChild.open};
+    });
+    expect(reset).toEqual({version:"new-version",loaded:false,open:false});
+  }finally{await f.stop()}
 });

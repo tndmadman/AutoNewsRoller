@@ -228,11 +228,11 @@ main {position:relative;z-index:1;padding:22px clamp(10px,1.8vw,28px) 30px;max-w
 .feedCategory {font-size:11px;color:var(--muted)}
 .feedMeta {font-size:11px;color:var(--muted);margin-top:3px}
 .feedEndpoint {overflow-wrap:anywhere}
-.videoRow {display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;
+.videoRow,.safetyAuditRow {display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;
   padding:11px 5px;border-bottom:1px solid var(--line)}
 .videoInfo {min-width:0;flex:1 1 270px}
-.videoRow strong {font-size:12px;overflow-wrap:anywhere}
-.videoRow small {display:block;color:var(--muted);font-size:11px;margin:5px 0;overflow-wrap:anywhere}
+.videoRow strong,.safetyAuditRow strong {font-size:12px;overflow-wrap:anywhere}
+.videoRow small,.safetyAuditRow small {display:block;color:var(--muted);font-size:11px;margin:5px 0;overflow-wrap:anywhere}
 .videoActions {display:flex;justify-content:flex-end;gap:5px;flex-wrap:wrap;align-items:center}
 .videoActions a {display:inline-block;border:1px solid var(--phosphor-dim);padding:7px 9px;color:var(--phosphor);
   text-decoration:none;font-size:11px;font-weight:700}
@@ -356,3 +356,8 @@ main {position:relative;z-index:1;padding:22px clamp(10px,1.8vw,28px) 30px;max-w
   .assistantComposer{padding:12px 8px}
   .assistantPromptLibrary{margin-left:8px;margin-right:8px}
 }
+
+/* Version-specific posting controls; no video layout changes. */
+.socialPosting{grid-column:1/-1;min-width:0;margin:8px 0;padding:8px;border:1px solid #66727e;border-radius:5px;width:100%;box-sizing:border-box}
+.socialPostingBody{display:grid;gap:8px;margin-top:8px;min-width:0;overflow-wrap:anywhere}
+.socialPostingBody label{display:grid;gap:4px}.socialPostingBody textarea{width:100%;box-sizing:border-box;resize:vertical;color:inherit;background:transparent;font:inherit;border:1px solid #66727e;padding:6px;white-space:pre-wrap}.socialWarnings{color:#e5a34b}.socialPostingBody select{max-width:100%}

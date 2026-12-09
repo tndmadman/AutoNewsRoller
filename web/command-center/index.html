@@ -45,6 +45,45 @@
       </div>
     </section>
 
+    <section class="panel" id="contentSafetyPanel">
+      <div class="panelTitle"><span>CONTENT SAFETY / EXPORT GATE / CH-08</span><small id="safetyPolicy">POLICY CHECK PENDING</small></div>
+      <button id="contentSafetyToggle" class="toggleBtn on" type="button" aria-pressed="true"><span class="toggleLamp"></span><span id="contentSafetyToggleText">CONTENT SAFETY SCANS: ON</span></button>
+      <div class="metricsGrid" aria-live="polite">
+        <div class="metric"><span>APPROVED VIDEO VERSIONS</span><strong id="safetyApproved">0</strong><small>hash-bound export approvals</small></div>
+        <div class="metric"><span>UNVERIFIED / LEGACY</span><strong id="safetyUnverified">0</strong><small>not cleared for reposting</small></div>
+        <div class="metric"><span>FAILED SAFETY JOBS</span><strong id="safetyFailures">0</strong><small>export blocked</small></div>
+        <div class="metric"><span>DETECTOR HEALTH</span><strong id="safetyHealth">LOCAL CHECK</strong><small>verify on Windows GPU worker</small></div>
+      </div>
+      <p id="controllerScanProgress" role="status" aria-live="polite">No independent controller rescans in progress</p>
+      <div id="safetyRecent" class="videoList" role="status" aria-live="polite">Loading safety records…</div>
+      <p class="signalCaption">The toggle controls all automatic content detector scans for new jobs. Unscanned completed videos are not export approved. Older videos are NOT_SCANNED until audited. An approval expires if video bytes change. Creator-side TikTok AIGC labeling remains a required manual publishing step.</p>
+    </section>
+
+    <section class="panel" id="narrationPanel">
+      <div class="panelTitle"><span>NARRATION / VOICE GENERATOR</span><small>NEW VIDEO CLAIMS</small></div>
+      <label for="narrationTheme">Narration theme</label>
+      <select id="narrationTheme" disabled>
+        <option value="default-news">Default News</option>
+        <option value="dystopian-investigative">Dystopian Investigative Commentary</option>
+      </select>
+      <label for="narrationEngine">Generator</label>
+      <select id="narrationEngine" disabled></select>
+      <label for="narrationVoice">Voice</label>
+      <select id="narrationVoice" disabled></select>
+      <label for="narrationEffect">Voice effect</label>
+      <select id="narrationEffect" disabled><option value="none">None</option><option value="masked">Masked speaker</option><option value="cinematic">Cinematic antagonist</option><option value="radio">Radio broadcast</option><option value="digital">Digital distortion</option><option value="deep">Deep demonic</option></select>
+      <label for="narrationIntensity">Effect intensity</label>
+      <input id="narrationIntensity" type="range" min="0" max="100" value="75" disabled>
+      <output id="narrationIntensityValue">75%</output>
+      <button id="narrationSave" class="btn primary" type="button" disabled>SAVE NARRATION SETTINGS</button>
+      <button id="narrationRefresh" class="btn ghost" type="button">REFRESH</button>
+      <p class="signalCaption">Narration theme changes generated script wording, not the voice, production mode or audio effects. Applies to new claims.</p>
+      <p id="narrationStatus" role="status">Loading voice settings…</p>
+      <p id="voiceProfileSyncStatus" role="status" class="signalCaption">Checking worker voice profiles…</p>
+      <p class="signalCaption">To audition voices without rendering a video, open the GPU worker's local console (default port 8788) and select VOICE TEST.</p>
+      <p class="signalCaption">Auto retains Kokoro with Qwen fallback. Explicit choices do not silently fall back. Qwen VoiceDesign uses a locally generated original INVISIBLE SUN voice.</p>
+    </section>
+
     <section class="panel workersPanel">
       <div class="panelTitle"><span>WORKER RACK / CH-02</span><small>CPU / RAM / GPU / VRAM / JOB TELEMETRY</small></div>
       <div id="workers" class="workerGrid emptyState">No workers connected.</div>
@@ -80,6 +119,7 @@
             <option value="FAILED">FAILED</option>
             <option value="COMPLETE">COMPLETE</option>
             <option value="TO_POST">TO POST</option>
+            <option value="UNSCANNED">UNSCANNED</option>
             <option value="UPLOADED">UPLOADED</option>
             <option value="SCRAPPED">SCRAPPED</option>
             <option value="SKIPPED">SKIPPED</option>
@@ -96,6 +136,7 @@
         <button class="rail failedRail" data-filter="FAILED">FAILED <b id="railFailed">0</b></button>
         <button class="rail" data-filter="COMPLETE">DONE <b id="railComplete">0</b></button>
         <button class="rail" data-filter="TO_POST">TO POST <b id="railToPost">0</b></button>
+        <button class="rail" data-filter="UNSCANNED">UNSCANNED <b id="railUnscanned">0</b></button>
         <button class="rail" data-filter="UPLOADED">UPLOADED <b id="railUploaded">0</b></button>
         <button class="rail" data-filter="SCRAPPED">SCRAPPED <b id="railScrapped">0</b></button>
       </div>

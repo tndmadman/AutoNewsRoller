@@ -22,6 +22,7 @@
     <button class="tab" data-tab="logs">05 / LIVE LOGS</button>
     <button class="tab" data-tab="diagnostics">06 / DIAGNOSTICS</button>
     <button class="tab" data-tab="settings">07 / SETTINGS</button>
+    <button class="tab" data-tab="voice-test">08 / VOICE TEST</button>
   </nav>
   <div class="notice" role="status" id="notice">Connecting to local worker...</div>
   <main>
@@ -130,6 +131,37 @@
         <div class="controls"><button id="runDiagnostics">RUN QUICK CHECKS</button><button id="runDeepDiagnostics">RUN DEEP CHECKS</button></div>
         <div class="tablewrap"><table><thead><tr><th>COMPONENT</th><th>RESULT</th><th>OBSERVATION</th></tr></thead><tbody id="diagnosticsRows"><tr><td colspan="3">Checks have not been run.</td></tr></tbody></table></div>
       </article>
+    </section>
+
+    <section class="view" id="tab-voice-test" aria-label="Voice test">
+      <div class="section-title">VOICE TEST / AUDIO ONLY <small>NO VIDEO JOB OR UPLOAD</small></div>
+      <form class="panel form" id="voiceImportForm">
+        <div class="panel-top">IMPORT REFERENCE VOICE <span>QWEN3 BASE / LOCAL STORAGE</span></div>
+        <label>PROFILE NAME <input id="profileName" maxlength="48" required placeholder="My narrator"></label>
+        <label>REFERENCE AUDIO <input id="profileAudio" type="file" accept=".wav,.mp3,audio/wav,audio/mpeg" required></label>
+        <p class="smallprint">3–30 seconds, one speaker, ideally no music or effects. Maximum 4 MiB.</p>
+        <label class="tick"><input id="profileXvector" type="checkbox" checked> X-vector only (no transcript needed)</label>
+        <label>REFERENCE TRANSCRIPT <textarea id="profileTranscript" maxlength="3000" rows="3" disabled></textarea></label>
+        <label class="tick"><input id="profileAuthorized" type="checkbox" required> I have permission to reproduce this voice.</label>
+        <button id="profileSave" type="submit">SAVE REFERENCE PROFILE</button>
+        <button id="profileSync" type="button">SYNC TO CONTROLLER</button>
+        <p id="profileSyncStatus" role="status" aria-live="polite">Sync saved voice profiles while the worker is running or paused.</p>
+        <p id="profileImportStatus" role="status" aria-live="polite">Saved profiles appear in the voice selector. Use only authorized voices; disclose synthetic narration.</p>
+      </form>
+      <form class="panel form" id="voiceTestForm">
+        <div class="panel-top">NARRATION PREVIEW <span>LOCAL GPU WORKER</span></div>
+        <p class="smallprint">Pause the worker and let its active claim finish, or drain it. Testing never changes the controller's saved narration choice.</p>
+        <label>GENERATOR <select id="testEngine" disabled></select></label>
+        <label>VOICE <select id="testVoice" disabled></select></label>
+        <label>VOICE EFFECT <select id="testEffect"><option value="none">None</option><option value="masked" selected>Masked speaker</option><option value="cinematic">Cinematic antagonist</option><option value="radio">Radio broadcast</option><option value="digital">Digital distortion</option><option value="deep">Deep demonic</option></select></label>
+        <label>EFFECT INTENSITY <input id="testIntensity" type="range" min="0" max="100" value="75"> <output id="testIntensityValue">75%</output></label>
+        <p class="smallprint">Masked speaker at 75% matches the approved distortion preset. Other voices and effects can be auditioned without changing production settings.</p>
+        <label>TEST TEXT <textarea id="testText" rows="6" maxlength="1000" required>Here is what we know so far. The latest report raises new questions, and we examine the evidence behind the headlines.</textarea></label>
+        <button id="generateVoiceTest" type="submit" disabled>GENERATE AUDIO SAMPLE</button>
+        <p id="voiceTestStatus" role="status" aria-live="polite">Select a generator and voice.</p>
+        <audio id="voiceTestAudio" controls preload="none" hidden></audio>
+        <a id="voiceTestDownload" download="voice-test.wav" hidden>DOWNLOAD WAV</a>
+      </form>
     </section>
 
     <section class="view" id="tab-settings" aria-label="Settings">

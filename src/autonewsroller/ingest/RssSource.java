@@ -210,12 +210,13 @@ public final class RssSource implements NewsSource {
             String url=atom?atomLink(e):text(e,"link");
             String desc=firstNonBlank(text(e,"description"),textNs(e,"summary"),textNs(e,"content"));
             String author=firstNonBlank(text(e,"author"),textNs(e,"creator"));
-            String ds=firstNonBlank(text(e,"pubDate"),textNs(e,"published"),textNs(e,"updated"));
+            String originalPublication=firstNonBlank(text(e,"pubDate"),textNs(e,"published"));
+            String ds=firstNonBlank(originalPublication,textNs(e,"updated"));
             Instant published=parseDate(ds,discoveredAt);
             if(title.isBlank()||url.isBlank())continue;
             String canon=canonical(url);
             String id=Hashing.sha256(cfg.name()+"|"+canon);
-            out.add(new Article(id,cfg.name(),title,url,canon,published,discoveredAt,author,cfg.category(),strip(desc),"","en",cfg.trustTier(),cfg.authoritativePrimary()));
+            out.add(new Article(id,cfg.name(),title,url,canon,published,discoveredAt,author,cfg.category(),strip(desc),"","en",cfg.trustTier(),cfg.authoritativePrimary(),publicationDate(originalPublication)));
         }
         return out;
     }
@@ -259,6 +260,15 @@ public final class RssSource implements NewsSource {
     private static String firstNonBlank(String...v){
         for(String x:v)if(x!=null&&!x.isBlank())return x;
         return "";
+    }
+
+    // Keep the publisher's calendar day, separately from the age-filter timestamp.
+    private static String publicationDate(String raw){
+        if(raw==null||raw.isBlank())return "";
+        for(DateTimeFormatter f:List.of(DateTimeFormatter.RFC_1123_DATE_TIME,DateTimeFormatter.ISO_OFFSET_DATE_TIME,DateTimeFormatter.ISO_LOCAL_DATE)){
+            try{return LocalDate.from(f.parse(raw)).toString();}catch(DateTimeException ignored){}
+        }
+        try{return Instant.parse(raw).atOffset(ZoneOffset.UTC).toLocalDate().toString();}catch(DateTimeException ignored){return "";}
     }
 
     private static Instant parseDate(String s,Instant fallback){
