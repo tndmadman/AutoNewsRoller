@@ -11,10 +11,15 @@ public final class PoliticalFramingScriptGenerator {
     private final OllamaClient ollama;
     private final int attempts;
     private final int maximumSeconds;
+    private final NarrationTheme theme;
     public PoliticalFramingScriptGenerator(OllamaClient ollama,int attempts){
         this(ollama,attempts,PoliticalFramingDurationPolicy.DEFAULT_MAX_SECONDS);
     }
     public PoliticalFramingScriptGenerator(OllamaClient ollama,int attempts,int maximumSeconds){
+        this(ollama,attempts,maximumSeconds,NarrationTheme.DEFAULT_NEWS);
+    }
+    public PoliticalFramingScriptGenerator(OllamaClient ollama,int attempts,int maximumSeconds,NarrationTheme theme){
+        this.theme=Objects.requireNonNull(theme);
         this.ollama=ollama;this.attempts=Math.max(1,Math.min(6,attempts));
         this.maximumSeconds=Math.max(30,Math.min(600,maximumSeconds));
     }
@@ -142,7 +147,7 @@ Maintain cautious, factual, attributed and politically neutral analysis.
 Do not copy control metadata, article IDs, word counts or JSON keys into narration.
 Return no other prose or edits. The first headline and teaser remain locked by Java.
 """;
-                    String raw=ollama.generateJson(repairing?repairPrompt:system,Json.stringify(input),
+                    String raw=ollama.generateJson(theme.apply(repairing?repairPrompt:system,false),Json.stringify(input),
                             repairing?repairSchema(repairIndices.size()):generationSchema(),0.08,4096);
                     String rawHash=Hashing.sha256(raw);
                     if(!repairing&&rawHash.equals(previousRawHash))

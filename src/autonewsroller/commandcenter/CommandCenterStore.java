@@ -59,7 +59,9 @@ public final class CommandCenterStore {
     }
     public synchronized Map<String,Object> setNarrationSetting(Map<String,Object> body){
         if(!body.containsKey("engine")||!body.containsKey("voice"))throw new IllegalArgumentException("engine and voice required");
-        var next=autonewsroller.tts.VoiceSelection.from(body);
+        Map<String,Object> settings=new LinkedHashMap<>(narration.toMap());
+        settings.putAll(body);
+        var next=autonewsroller.tts.VoiceSelection.from(settings);
         if("qwen-clone".equals(next.engine())&&workers.values().stream().noneMatch(w->workerHasVoice(w,next.voice())))
             throw new IllegalArgumentException("No connected worker advertises this voice profile");
         var previous=narration;narration=next;
@@ -1905,6 +1907,12 @@ public final class CommandCenterStore {
     private static double number(Object x){return x instanceof Number n?n.doubleValue():0;}
     private static int integer(Object x){return x instanceof Number n?n.intValue():0;}
     private boolean claimEligible(Map<String,Object>m,String workerId){
+        if(!"default-news".equals(narration.theme())){
+            Map<String,Object> node=workers.get(workerId);
+            if(node==null||!(node.get("capabilities") instanceof List<?> caps)||!caps.contains("narration_theme_v1")){
+                m.put("stage","WAITING_FOR_COMPATIBLE_WORKER");m.put("detail","Update worker for narration theme");return false;
+            }
+        }
         if(narration.effectsEnabled()){
             Map<String,Object> node=workers.get(workerId);
             if(node==null||!(node.get("capabilities") instanceof List<?> caps)||!caps.contains("voice_effects_v1")){

@@ -1082,6 +1082,7 @@ function drawRadar(){
 window.addEventListener('resize',drawRadar,{passive:true});
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(drawRadar).observe($("#radarCanvas"));
 const narrationLabels={auto:"Automatic (Kokoro → Qwen)",kokoro:"Kokoro","qwen-custom":"Qwen3 CustomVoice","qwen-design":"Qwen3 VoiceDesign","qwen-clone":"Qwen3 Voice Clone"};
+const themeLabels={"default-news":"Default News","dystopian-investigative":"Dystopian Investigative Commentary"};
 let narrationOptions={},narrationWorkers=[],narrationLoaded=false,narrationBusy=false,narrationRequest=0;
 function syncVoiceSaveButton(){
   const engine=$("#narrationEngine").value,voice=$("#narrationVoice").value;
@@ -1113,7 +1114,7 @@ function updateProfileSyncStatus(){
 }
 function applyNarrationSettings(result,preserveDraft=false){
   const currentEngine=$("#narrationEngine").value,currentVoice=$("#narrationVoice").value;
-  const currentEffect=$("#narrationEffect").value,currentIntensity=$("#narrationIntensity").value;
+  const currentEffect=$("#narrationEffect").value,currentIntensity=$("#narrationIntensity").value,currentTheme=$("#narrationTheme").value;
   narrationOptions=result.options||{};narrationWorkers=Array.isArray(result.profileWorkers)?result.profileWorkers:[];
   const el=$("#narrationEngine");el.replaceChildren();
   for(const engine of Object.keys(narrationLabels)){
@@ -1123,12 +1124,14 @@ function applyNarrationSettings(result,preserveDraft=false){
   const preserve=preserveDraft&&narrationLoaded;
   el.value=preserve?currentEngine:result.selection.engine;
   fillNarrationVoices(preserve?currentVoice:result.selection.voice);
+  $("#narrationTheme").value=preserve?currentTheme:(result.selection.theme||"default-news");
+  $("#narrationTheme").disabled=false;
   $("#narrationEffect").value=preserve?currentEffect:(result.selection.effect||"none");
   $("#narrationIntensity").value=preserve?currentIntensity:String(result.selection.intensity??75);
   $("#narrationIntensityValue").textContent=$("#narrationIntensity").value+"%";
   $("#narrationEffect").disabled=false;$("#narrationIntensity").disabled=false;el.disabled=false;
   narrationLoaded=true;syncVoiceSaveButton();updateProfileSyncStatus();
-  $("#narrationStatus").textContent="Saved: "+narrationLabels[result.selection.engine]+" / "+result.selection.voice+" / "+(result.selection.effect||"none")+" "+(result.selection.intensity??75)+"%";
+  $("#narrationStatus").textContent="Saved: "+themeLabels[result.selection.theme||"default-news"]+" / "+narrationLabels[result.selection.engine]+" / "+result.selection.voice+" / "+(result.selection.effect||"none")+" "+(result.selection.intensity??75)+"%";
 }
 async function loadNarrationSettings(){
   if(narrationBusy)return;
@@ -1142,7 +1145,7 @@ $("#narrationVoice").addEventListener("change",syncVoiceSaveButton);
 $("#narrationRefresh").addEventListener("click",loadNarrationSettings);
 $("#narrationSave").addEventListener("click",async()=>{
   narrationBusy=true;++narrationRequest;syncVoiceSaveButton();
-  try{applyNarrationSettings(await api("/api/settings/narration",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({engine:$("#narrationEngine").value,voice:$("#narrationVoice").value,effect:$("#narrationEffect").value,intensity:Number($("#narrationIntensity").value)})}));}
+  try{applyNarrationSettings(await api("/api/settings/narration",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({theme:$("#narrationTheme").value,engine:$("#narrationEngine").value,voice:$("#narrationVoice").value,effect:$("#narrationEffect").value,intensity:Number($("#narrationIntensity").value)})}));}
   catch(e){$("#narrationStatus").textContent="Save failed: "+e.message;}
   finally{narrationBusy=false;syncVoiceSaveButton();}
 });

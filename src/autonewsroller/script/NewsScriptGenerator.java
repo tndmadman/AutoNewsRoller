@@ -10,13 +10,18 @@ public final class NewsScriptGenerator {
 
     private final OllamaClient ollama;
     private final int retries;
+    private final NarrationTheme theme;
     private final ScriptValidator validator=new ScriptValidator();
 
     public record RepairTarget(int segmentIndex,int minWords,int maxWords,int targetWords,String existingNarration){}
 
     public NewsScriptGenerator(OllamaClient ollama,int retries){
+        this(ollama,retries,NarrationTheme.DEFAULT_NEWS);
+    }
+    public NewsScriptGenerator(OllamaClient ollama,int retries,NarrationTheme theme){
         this.ollama=ollama;
         this.retries=Math.max(1,retries);
+        this.theme=Objects.requireNonNull(theme);
     }
 
     public NewsScript generate(FactPackage fp,int targetSeconds,boolean dryRun) throws Exception {
@@ -87,6 +92,8 @@ Return exactly one replacement for every repair target and no others.
 Return one JSON object matching the repair schema and nothing else.
 """;
 
+        generationPrompt=theme.apply(generationPrompt,false);
+        repairPrompt=theme.apply(repairPrompt,false);
         Exception last=null;
         NewsScript current=null;
         String previousFailure="";

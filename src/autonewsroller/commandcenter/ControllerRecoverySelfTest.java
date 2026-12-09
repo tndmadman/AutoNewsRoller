@@ -63,6 +63,10 @@ public final class ControllerRecoverySelfTest {
         if(catalog.voiceProfileWorkers().size()!=2)throw new AssertionError("Worker catalog diagnostics");
         catalog.setNarrationSetting(Map.of("engine","qwen-clone","voice",id,"effect","masked","intensity",75));
         if(!id.equals(catalog.narrationSetting().get("voice")))throw new AssertionError("Save clone selection");
+        catalog.setNarrationSetting(Map.of("engine","qwen-clone","voice",id,"theme","dystopian-investigative"));
+        if(!"dystopian-investigative".equals(store(dir.resolve("state.json"),dir).narrationSetting().get("theme")))throw new AssertionError("Persist theme");
+        catalog.setNarrationSetting(Map.of("engine","qwen-clone","voice",id));
+        if(!"dystopian-investigative".equals(catalog.narrationSetting().get("theme")))throw new AssertionError("Legacy client preserved theme");
         catalog.heartbeat("new-worker",Map.of("capabilities",List.of("voice_profiles_v1"),"voiceProfiles",List.of()));
         try{catalog.setNarrationSetting(Map.of("engine","qwen-clone","voice",id));throw new AssertionError("Unavailable clone accepted");}
         catch(IllegalArgumentException expected){}

@@ -268,7 +268,8 @@ public final class NewsPipeline {
                 cfg.getInt("ollamaMaxOutputTokens",2200),
                 cfg.getDouble("ollamaTemperature",0.2)
         );
-        NewsScriptGenerator scriptGenerator=new NewsScriptGenerator(oc,cfg.getInt("ollamaRetries",5));
+        NarrationTheme theme=NarrationTheme.parse(cfg.get("narrationTheme","default-news"));
+        NewsScriptGenerator scriptGenerator=new NewsScriptGenerator(oc,cfg.getInt("ollamaRetries",5),theme);
         MemeEvidenceBuilder.Evidence memeEvidence=null;
         MemeScriptGenerator memeGenerator=null;
         if(mode==ProductionMode.MEME_RAGEBAIT){
@@ -287,7 +288,7 @@ public final class NewsPipeline {
             memeGenerator=new MemeScriptGenerator(oc,cfg.getInt("ollamaRetries",5),
                     cfg.getBool("memeComedyReviewEnabled",true),
                     cfg.getInt("memeComedyMinimumScore",7),
-                    cfg.getBool("memeComedyStrictGate",false));
+                    cfg.getBool("memeComedyStrictGate",false),theme);
         }
         PoliticalFramingEvidenceBuilder.Evidence evidence=null;
         PoliticalFramingScriptGenerator exposureGenerator=null;
@@ -297,15 +298,15 @@ public final class NewsPipeline {
             evidence=new PoliticalFramingEvidenceBuilder().withArticleAnalysis(evidence,rawAnalysis);
             Json.write(slotDir.resolve("framing_evidence.json"),evidence.toMap());
             exposureGenerator=new PoliticalFramingScriptGenerator(oc,cfg.getInt("ollamaRetries",5),
-                    cfg.getInt("politicalExposureMaxDurationSeconds",180));
+                    cfg.getInt("politicalExposureMaxDurationSeconds",180),theme);
         }
         // Report the stage BEFORE invoking Ollama. Failed generation is not source verification.
         events.emit(worker,slot,PipelineStage.SCRIPT,
                 "Generating "+(mode==ProductionMode.FRAMING_EXPOSURE?"narrative review":
-                    mode==ProductionMode.MEME_RAGEBAIT?"source-grounded meme":"standard news")+" narration");
+                    mode==ProductionMode.MEME_RAGEBAIT?"source-grounded meme":"standard news")+" narration / theme="+theme.id());
         String scriptFingerprint=Hashing.sha256(evidenceFingerprint+"|"+mode+"|"+
                 targetSeconds+"|"+Json.stringify(political.toMap())+
-                "|"+cfg.get("ollamaModel","")+"|"+cfg.getInt("ollamaRetries",5));
+                "|"+cfg.get("ollamaModel","")+"|"+cfg.getInt("ollamaRetries",5)+theme.fingerprint());
         Path scriptPath=slotDir.resolve("script.json");
         NewsScript script=null;
         if(checkpoint.validated("SCRIPT",scriptFingerprint,Map.of("script",scriptPath))!=null){
@@ -943,7 +944,7 @@ public final class NewsPipeline {
             prov.put("sourceContentFingerprint",memeEvidence.fingerprint());
             prov.put("measuredNarrationSeconds",narrationSeconds);
             prov.put("actualFinalVideoSeconds",finalSeconds);}
-        if(evidence!=null){prov.put("framingEvidence",evidence.toMap());prov.put("lockedHeadline",script.headline());prov.put("lockedTeaser",PoliticalFramingScriptGenerator.TEASER);}prov.put("storyId",c.id);prov.put("storyFingerprint",c.fingerprint);prov.put("script",script.toMap());prov.put("hook",script.hook());prov.put("openingVisualType",plan.items().isEmpty()?"":plan.items().get(0).type());prov.put("openingSceneWeight",plan.items().isEmpty()?0:plan.items().get(0).duration());prov.put("visualPackage",BroadcastTheme.PACKAGE_ID);prov.put("postLayout","tiktok-footer-220");prov.put("motionPackage","editorial-motion-v5");prov.put("narrationTiming",alignment.toMap());prov.put("visualStoryboard",storyboard.toMap());prov.put("visualQuality",visualQuality);prov.put("thumbnailStrategy","hook-frame-zero");prov.put("generatedTimestamp",Instant.now().toString());prov.put("sources",fp.sources());prov.put("factPackageHash",Hashing.sha256(Json.stringify(fp.toMap())));prov.put("scriptHash",Hashing.sha256(Json.stringify(script.toMap())));prov.put("ttsEngineActuallyUsed",nr.engine());prov.put("voice",nr.voice());prov.put("imageSources",imageSources);prov.put("visualSafetyRoute",evidenceGraphicsOnly?"EVIDENCE_GRAPHICS_NO_SYNTHETIC_EVENT":standardSensitive?"NEUTRAL_EDITORIAL_BACKGROUNDS":"STANDARD");prov.put("comfyCheckpoint",usedCheckpoint);prov.put("comfyImagesGenerated",comfyGenerated);prov.put("comfyRequired",requireComfy);prov.put("videoEncoderRequested",encoder);prov.put("videoEncoderActuallyUsed",rr.encoder());prov.put("ffmpegVersion",renderer.version());prov.put("ffmpegCommand",rr.command());prov.put("ollamaModel",cfg.get("ollamaModel","llama3.1:8b"));prov.put("visualPromptModel",visualPrompts.model());prov.put("visualPromptPlannerEnabled",cfg.getBool("visualPromptEnabled",true));prov.put("visualPromptFallbackCount",visualPrompts.fallbackCount());prov.put("visualPromptRepairCount",visualPrompts.repairAttempts());prov.put("visualPromptRejectedCount",visualPrompts.rejectedCount());prov.put("politicalContext",political.toMap());prov.put("politicalContextRendered",plan.items().stream().anyMatch(x->"POLITICAL_CONTEXT".equalsIgnoreCase(x.type())));prov.put("autoNewsRollerCommit",commitSha());prov.put("contentSafety",safetyManifest);prov.put("contentSafetyScanningEnabled",automaticSafetyScanningEnabled);prov.put("safetyStatus",automaticSafetyScanningEnabled?"APPROVED_FOR_EXPORT":"NOT_SCANNED");prov.put("publicationAllowed",automaticSafetyScanningEnabled);prov.put("imageSafetyScanningEnabled",imageSafetyScanningEnabled);prov.put("aiDisclosure","AI-GENERATED VISUALS / AI NARRATION; ILLUSTRATION - NOT ACTUAL FOOTAGE");prov.put("publicationChecklist",List.of("Enable platform creator-side AIGC setting before posting","Check attributed sources and platform policy"));prov.put("output",finalVideo.toString());Path sidecar=finalVideo.resolveSibling(finalVideo.getFileName()+".json");
+        if(evidence!=null){prov.put("framingEvidence",evidence.toMap());prov.put("lockedHeadline",script.headline());prov.put("lockedTeaser",PoliticalFramingScriptGenerator.TEASER);}prov.put("storyId",c.id);prov.put("storyFingerprint",c.fingerprint);prov.put("narrationTheme",theme.id());prov.put("script",script.toMap());prov.put("hook",script.hook());prov.put("openingVisualType",plan.items().isEmpty()?"":plan.items().get(0).type());prov.put("openingSceneWeight",plan.items().isEmpty()?0:plan.items().get(0).duration());prov.put("visualPackage",BroadcastTheme.PACKAGE_ID);prov.put("postLayout","tiktok-footer-220");prov.put("motionPackage","editorial-motion-v5");prov.put("narrationTiming",alignment.toMap());prov.put("visualStoryboard",storyboard.toMap());prov.put("visualQuality",visualQuality);prov.put("thumbnailStrategy","hook-frame-zero");prov.put("generatedTimestamp",Instant.now().toString());prov.put("sources",fp.sources());prov.put("factPackageHash",Hashing.sha256(Json.stringify(fp.toMap())));prov.put("scriptHash",Hashing.sha256(Json.stringify(script.toMap())));prov.put("ttsEngineActuallyUsed",nr.engine());prov.put("voice",nr.voice());prov.put("imageSources",imageSources);prov.put("visualSafetyRoute",evidenceGraphicsOnly?"EVIDENCE_GRAPHICS_NO_SYNTHETIC_EVENT":standardSensitive?"NEUTRAL_EDITORIAL_BACKGROUNDS":"STANDARD");prov.put("comfyCheckpoint",usedCheckpoint);prov.put("comfyImagesGenerated",comfyGenerated);prov.put("comfyRequired",requireComfy);prov.put("videoEncoderRequested",encoder);prov.put("videoEncoderActuallyUsed",rr.encoder());prov.put("ffmpegVersion",renderer.version());prov.put("ffmpegCommand",rr.command());prov.put("ollamaModel",cfg.get("ollamaModel","llama3.1:8b"));prov.put("visualPromptModel",visualPrompts.model());prov.put("visualPromptPlannerEnabled",cfg.getBool("visualPromptEnabled",true));prov.put("visualPromptFallbackCount",visualPrompts.fallbackCount());prov.put("visualPromptRepairCount",visualPrompts.repairAttempts());prov.put("visualPromptRejectedCount",visualPrompts.rejectedCount());prov.put("politicalContext",political.toMap());prov.put("politicalContextRendered",plan.items().stream().anyMatch(x->"POLITICAL_CONTEXT".equalsIgnoreCase(x.type())));prov.put("autoNewsRollerCommit",commitSha());prov.put("contentSafety",safetyManifest);prov.put("contentSafetyScanningEnabled",automaticSafetyScanningEnabled);prov.put("safetyStatus",automaticSafetyScanningEnabled?"APPROVED_FOR_EXPORT":"NOT_SCANNED");prov.put("publicationAllowed",automaticSafetyScanningEnabled);prov.put("imageSafetyScanningEnabled",imageSafetyScanningEnabled);prov.put("aiDisclosure","AI-GENERATED VISUALS / AI NARRATION; ILLUSTRATION - NOT ACTUAL FOOTAGE");prov.put("publicationChecklist",List.of("Enable platform creator-side AIGC setting before posting","Check attributed sources and platform policy"));prov.put("output",finalVideo.toString());Path sidecar=finalVideo.resolveSibling(finalVideo.getFileName()+".json");
         if(cfg.getBool("socialPostMetadataEnabled",true)){
             try{prov.put("socialPostMetadata",autonewsroller.posting.SocialPostMetadata.build(prov,cfg));}
             catch(RuntimeException ex){prov.put("socialPostMetadata",Map.of("schemaVersion",1,"citationStatus","UNAVAILABLE","postingMetadataReady",false,"warnings",List.of("Posting metadata could not be generated")));logs.worker(worker,"Posting metadata unavailable: "+ex.getMessage());}

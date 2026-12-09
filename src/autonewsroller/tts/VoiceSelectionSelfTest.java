@@ -14,6 +14,17 @@ public final class VoiceSelectionSelfTest {
         if(!"masked".equals(masked.apply(base).get("narrationEffect","none")))throw new AssertionError("Effect config");
         try{VoiceSelection.from(Map.of("effect","masked","intensity",101));throw new AssertionError("Invalid intensity accepted");}
         catch(IllegalArgumentException expected){}
+        var themed=VoiceSelection.from(Map.of("theme","dystopian-investigative"));
+        if(!themed.equals(VoiceSelection.from(themed.toMap())))throw new AssertionError("Theme round trip");
+        if(!"dystopian-investigative".equals(themed.apply(base).get("narrationTheme","")))throw new AssertionError("Theme config");
+        if(!"default-news".equals(v.theme()))throw new AssertionError("Legacy default theme");
+        try{VoiceSelection.from(Map.of("theme","unknown"));throw new AssertionError("Invalid theme accepted");}
+        catch(IllegalArgumentException expected){}
+        var defaultTheme=autonewsroller.script.NarrationTheme.DEFAULT_NEWS;
+        var investigative=autonewsroller.script.NarrationTheme.DYSTOPIAN_INVESTIGATIVE;
+        if(!"original".equals(defaultTheme.apply("original",false))||!defaultTheme.fingerprint().isEmpty())throw new AssertionError("Default prompt compatibility");
+        if(!investigative.apply("original",false).startsWith("original")||investigative.fingerprint().isEmpty()||
+           !investigative.apply("original",true).contains("final payoff"))throw new AssertionError("Theme prompt and cache key");
         System.out.println("VoiceSelectionSelfTest passed");
     }
 }

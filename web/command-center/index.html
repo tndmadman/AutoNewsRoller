@@ -61,6 +61,11 @@
 
     <section class="panel" id="narrationPanel">
       <div class="panelTitle"><span>NARRATION / VOICE GENERATOR</span><small>NEW VIDEO CLAIMS</small></div>
+      <label for="narrationTheme">Narration theme</label>
+      <select id="narrationTheme" disabled>
+        <option value="default-news">Default News</option>
+        <option value="dystopian-investigative">Dystopian Investigative Commentary</option>
+      </select>
       <label for="narrationEngine">Generator</label>
       <select id="narrationEngine" disabled></select>
       <label for="narrationVoice">Voice</label>
@@ -70,8 +75,9 @@
       <label for="narrationIntensity">Effect intensity</label>
       <input id="narrationIntensity" type="range" min="0" max="100" value="75" disabled>
       <output id="narrationIntensityValue">75%</output>
-      <button id="narrationSave" class="btn primary" type="button" disabled>SAVE VOICE</button>
+      <button id="narrationSave" class="btn primary" type="button" disabled>SAVE NARRATION SETTINGS</button>
       <button id="narrationRefresh" class="btn ghost" type="button">REFRESH</button>
+      <p class="signalCaption">Narration theme changes generated script wording, not the voice, production mode or audio effects. Applies to new claims.</p>
       <p id="narrationStatus" role="status">Loading voice settings…</p>
       <p id="voiceProfileSyncStatus" role="status" class="signalCaption">Checking worker voice profiles…</p>
       <p class="signalCaption">To audition voices without rendering a video, open the GPU worker's local console (default port 8788) and select VOICE TEST.</p>
